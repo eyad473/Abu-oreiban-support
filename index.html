@@ -322,7 +322,7 @@ body.large-text{font-size:18px}body.large-text .sub,body.large-text .field label
 .aid-entry{border-radius:17px}
 .aid-entry-main{padding:12px;gap:10px}
 .aid-entry-info small{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
-.aid-entry-details{padding-bottom:10px}.aid-full-details{display:block;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;padding:12px;border-radius:12px;background:#f0f7f9;color:#183b48}.aid-full-details b{display:block;margin-bottom:4px}
+.aid-entry-details{padding-bottom:10px}.aid-recipient{display:block;padding:9px 12px;border-radius:10px;background:#eaf4ff;color:#174b75;font-size:13px;overflow-wrap:anywhere}.aid-recipient b{margin-inline-end:5px}.aid-full-details{display:block;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;padding:12px;border-radius:12px;background:#f0f7f9;color:#183b48}.aid-full-details b{display:block;margin-bottom:4px}
 .aid-entry-meta strong{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
 .aid-confirmed{color:#117451;font-weight:750}
 #aidUpdated{font-variant-numeric:tabular-nums}
@@ -788,7 +788,7 @@ function aidRender(){
   const qty=x.quantity===null||x.quantity===undefined?'':String(x.quantity)+' '+(x.unit||'');
   const dateLabel=aidDateLabel(x.date);
   const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v10l-9 5-9-5V8zM3 8l9 5 9-5M12 13v10"/></svg>';
-  return header+'<article class="aid-entry"><div class="aid-entry-main"><span class="aid-entry-icon">'+icon+'</span><div class="aid-entry-info"><b>'+aidSafeText(x.type||'مساعدة')+'</b><small dir="ltr">'+aidSafeText(dateLabel)+'</small></div>'+(qty?'<span class="aid-qty">'+aidSafeText(qty)+'</span>':'')+'</div>'+'<details class="aid-entry-details"><summary>تفاصيل الاستلام</summary><div class="aid-entry-meta"><span class="aid-full-details"><b>محتويات المساعدة:</b> '+aidSafeText(x.details||'لم تُسجّل تفاصيل إضافية')+'</span><span>الرقم المرجعي: <strong dir="ltr">'+aidSafeText(x.reference)+'</strong></span><span>تاريخ الاستلام: <strong dir="ltr">'+aidSafeText(dateLabel)+'</strong></span><span class="aid-confirmed">تم الاستلام</span></div></details>'+'</article>';
+  return header+'<article class="aid-entry"><div class="aid-entry-main"><span class="aid-entry-icon">'+icon+'</span><div class="aid-entry-info"><b>'+aidSafeText(x.type||'مساعدة')+'</b><small dir="ltr">'+aidSafeText(dateLabel)+'</small></div>'+(qty?'<span class="aid-qty">'+aidSafeText(qty)+'</span>':'')+'</div>'+'<details class="aid-entry-details"><summary>تفاصيل الاستلام</summary><div class="aid-entry-meta">'+recipientMarkup+'<span class="aid-full-details"><b>محتويات المساعدة:</b> '+aidSafeText(x.details||'لم تُسجّل تفاصيل إضافية')+'</span><span>الرقم المرجعي: <strong dir="ltr">'+aidSafeText(x.reference)+'</strong></span><span>تاريخ الاستلام: <strong dir="ltr">'+aidSafeText(dateLabel)+'</strong></span><span class="aid-confirmed">تم الاستلام</span></div></details>'+'</article>';
  }).join('');
 }
 async function aidLoad(force=false){
