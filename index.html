@@ -778,7 +778,7 @@ function aidDateLabel(raw){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw||
 function aidMonthLabel(raw){const m=/^(\d{4})-(\d{2})$/.exec(String(raw||''));return m?`${m[2]}/${m[1]}`:(String(raw||'')||'تاريخ غير محدد')}
 function aidRender(){
  const type=$('aidTypeFilter').value,month=$('aidMonthFilter').value,query=$('aidSearch').value.trim().toLocaleLowerCase('ar');
- const rows=aidRecords.filter(x=>(!type||x.type===type)&&(!month||String(x.date||'').startsWith(month))&&(!query||[x.type,x.reference,x.quantity,x.unit,x.details].some(v=>String(v??'').toLocaleLowerCase('ar').includes(query))));
+ const rows=aidRecords.filter(x=>(!type||x.type===type)&&(!month||String(x.date||'').startsWith(month))&&(!query||[x.type,x.reference,x.quantity,x.unit,x.details,x.beneficiaryName].some(v=>String(v??'').toLocaleLowerCase('ar').includes(query))));
  $('aidTotal').textContent=String(aidRecords.length);$('aidTypes').textContent=String(new Set(aidRecords.map(x=>x.type)).size);
  $('aidResultCount').textContent=`عرض ${rows.length} من ${aidRecords.length} عملية استلام`;
  if(!rows.length){$('aidList').className='aid-state';$('aidList').textContent='لا توجد عمليات استلام مؤكدة ضمن خيارات البحث الحالية.';return}
@@ -787,8 +787,14 @@ function aidRender(){
   let header='';if(monthKey!==last){last=monthKey;header='<div class="aid-month"><span>'+aidSafeText(aidMonthLabel(monthKey))+'</span></div>'}
   const qty=x.quantity===null||x.quantity===undefined?'':String(x.quantity)+' '+(x.unit||'');
   const dateLabel=aidDateLabel(x.date);
+  const beneficiaryName=String(x.beneficiaryName||'').trim();
+  const beneficiaryType=String(x.beneficiaryType||'').trim();
+  const headName=String(verifiedFamily?.name||'').trim();
+  const isIndividual=Boolean(beneficiaryName)&&beneficiaryType!=='عائلة'&&beneficiaryName!==headName;
+  const recipientMarkup=isIndividual?'<span class="aid-recipient"><b>المستفيد المعني:</b> '+aidSafeText(beneficiaryName)+'</span>':'';
+  const recipientHeading=isIndividual?' — '+aidSafeText(beneficiaryName):'';
   const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v10l-9 5-9-5V8zM3 8l9 5 9-5M12 13v10"/></svg>';
-  return header+'<article class="aid-entry"><div class="aid-entry-main"><span class="aid-entry-icon">'+icon+'</span><div class="aid-entry-info"><b>'+aidSafeText(x.type||'مساعدة')+'</b><small dir="ltr">'+aidSafeText(dateLabel)+'</small></div>'+(qty?'<span class="aid-qty">'+aidSafeText(qty)+'</span>':'')+'</div>'+'<details class="aid-entry-details"><summary>تفاصيل الاستلام</summary><div class="aid-entry-meta">'+recipientMarkup+'<span class="aid-full-details"><b>محتويات المساعدة:</b> '+aidSafeText(x.details||'لم تُسجّل تفاصيل إضافية')+'</span><span>الرقم المرجعي: <strong dir="ltr">'+aidSafeText(x.reference)+'</strong></span><span>تاريخ الاستلام: <strong dir="ltr">'+aidSafeText(dateLabel)+'</strong></span><span class="aid-confirmed">تم الاستلام</span></div></details>'+'</article>';
+  return header+'<article class="aid-entry"><div class="aid-entry-main"><span class="aid-entry-icon">'+icon+'</span><div class="aid-entry-info"><b>'+aidSafeText(x.type||'مساعدة')+recipientHeading+'</b><small dir="ltr">'+aidSafeText(dateLabel)+'</small></div>'+(qty?'<span class="aid-qty">'+aidSafeText(qty)+'</span>':'')+'</div>'+'<details class="aid-entry-details"><summary>تفاصيل الاستلام</summary><div class="aid-entry-meta">'+recipientMarkup+'<span class="aid-full-details"><b>محتويات المساعدة:</b> '+aidSafeText(x.details||'لم تُسجّل تفاصيل إضافية')+'</span><span>الرقم المرجعي: <strong dir="ltr">'+aidSafeText(x.reference)+'</strong></span><span>تاريخ الاستلام: <strong dir="ltr">'+aidSafeText(dateLabel)+'</strong></span><span class="aid-confirmed">تم الاستلام</span></div></details>'+'</article>';
  }).join('');
 }
 async function aidLoad(force=false){
