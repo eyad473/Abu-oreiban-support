@@ -651,6 +651,7 @@ function statusMarkup(value){
 
 function tab(name){
  if(name==='aid')aidLoad();
+ if(name==='home')fundStartPolling();
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.setAttribute('aria-current',b.dataset.tab===name?'page':'false')});
  ['home','data','aid','request','notifications'].forEach(t=>{const panel=$('tab-'+t),active=t===name;panel.classList.toggle('hidden',!active);if(active){panel.classList.remove('tab-enter');void panel.offsetWidth;panel.classList.add('tab-enter')}});
 }
@@ -746,44 +747,44 @@ $('fundFamilySearch').addEventListener('input',()=>{
  if(q.length<3)return;
  fundSearchTimer=setTimeout(()=>fundSearchFamilies(q,seq),350);
 });
-// Real-time display: server remains the sole authority for paid status.
-let fundPollTimer=null, fundPollUntil=0, fundPollBusy=false, fundLastConfirmedMonth='';
+// Refresh the official status while the family dashboard is visible.
+let fundPollTimer=null,fundPollUntil=0,fundPollBusy=false;
 async function fundPollOnce(){
- if(!supportSessionToken||!verifiedFamily||fundPollBusy)return;
+ if(fundPollBusy||!supportSessionToken||!verifiedFamily||!navigator.onLine||
+  document.visibilityState!=='visible'||$('tab-home').classList.contains('hidden'))return;
  fundPollBusy=true;
+ const badge=$('residentFundStatus');
+ const current=residentFundSession===supportSessionToken&&badge.dataset.month===residentFundCurrentMonth();
+ const wasOutstanding=current&&['unpaid','partial'].some(status=>badge.classList.contains(status));
  try{
-  const wasPaid=residentFundSession===supportSessionToken&&$('residentFundStatus').dataset.month===residentFundCurrentMonth()&&$('residentFundStatus').textContent==='تم السداد';
   const data=await loadResidentFund({silent:true});
   if(data?.status==='paid'){
-   const month=data.month;
-   if(!wasPaid&&fundLastConfirmedMonth!==month){
-    fundDialog('تم تسجيل سداد المساهمة','شكرًا لأسرتكم الكريمة على مساهمتكم في دعم صندوق مخيم أبو عريبان وتيسير أعماله.','✓');
-   }
-   fundLastConfirmedMonth=month;fundStopPolling();
+   fundPollUntil=0;
+   if(wasOutstanding)fundDialog('تم تسجيل سداد المساهمة','شكرًا لأسرتكم الكريمة على مساهمتكم في دعم صندوق مخيم أبو عريبان.','✓');
   }
  }finally{fundPollBusy=false}
 }
-function fundStopPolling(){if(fundPollTimer){clearInterval(fundPollTimer);fundPollTimer=null}}
-function fundStartPolling(){
- fundStopPolling();
- if(!supportSessionToken||!verifiedFamily)return;
- fundPollUntil=Date.now()+120000;
- fundPollOnce();
- fundPollTimer=setInterval(()=>{
-  if(!supportSessionToken||!verifiedFamily||Date.now()>fundPollUntil){fundStopPolling();return}
-  if(document.visibilityState==='visible'&&navigator.onLine)fundPollOnce();
- },4000);
+function fundStartPolling(fast=false){
+ clearTimeout(fundPollTimer);
+ if(fast)fundPollUntil=Date.now()+120000;
+ const tick=async()=>{
+  if(!supportSessionToken||!verifiedFamily||document.visibilityState!=='visible'||$('tab-home').classList.contains('hidden'))return;
+  await fundPollOnce();
+  if(fundPollTimer===timer)fundPollTimer=setTimeout(run,Date.now()<fundPollUntil?4000:15000);
+ };
+ const run=()=>{timer=fundPollTimer;tick()};
+ let timer=fundPollTimer=setTimeout(run,0);
 }
 $('fundCheckPayment').addEventListener('click',()=>{
  if(!supportSessionToken||!verifiedFamily)return fundDialog('يلزم تسجيل الدخول','يرجى التحقق من هوية رب الأسرة أولاً.','!');
- fundStartPolling();
+ fundStartPolling(true);
  toast('جارٍ متابعة حالة السداد المسجلة عند الإدارة','ok');
 });
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&supportSessionToken&&verifiedFamily)fundStartPolling();
+ if(document.visibilityState==='visible')fundStartPolling();
+ else clearTimeout(fundPollTimer);
 });
-
-
+window.addEventListener('online',()=>fundStartPolling());
 
 // Distribution history is never persisted in localStorage or service-worker caches.
 let aidRecords=[];
@@ -830,7 +831,7 @@ async function aidLoad(force=false){
 $('aidRefresh').addEventListener('click',()=>aidLoad(true));
 $('aidTypeFilter').addEventListener('change',aidRender);$('aidMonthFilter').addEventListener('change',aidRender);$('aidSearch').addEventListener('input',aidRender);$('aidReset').addEventListener('click',()=>{$('aidTypeFilter').value='';$('aidMonthFilter').value='';$('aidSearch').value='';aidRender()});
 
-function unlockPortal(){aidRecords=[];aidLoaded=false; fundStartPolling(); $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
+function unlockPortal(){aidRecords=[];aidLoaded=false; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
 let toastTimer;
 function toast(text,kind=''){const el=$('portalToast');if(!el)return;el.textContent=text;el.className='show '+kind;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',2600)}
 function updateConnection(){const el=$('connectionChip');if(!el)return;const online=navigator.onLine;el.textContent=online?'متصل بالإنترنت':'غير متصل';el.classList.toggle('offline',!online);const d=$('dashboardConnection');if(d)d.textContent=online?'متصل':'غير متصل'}
@@ -1227,7 +1228,7 @@ $('restartBtn').addEventListener('click',()=>{activeChallengeId='';supportSessio
 async function logoutPortal(){
  const token=supportSessionToken;
  try{if(token)await api('/support/logout',{});}catch(e){}
- localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
+ localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;fundPollUntil=0;clearTimeout(fundPollTimer);resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
  stopFamilySyncTimers();
  $('portalMain').classList.add('hidden');$('portalHeader').classList.add('hidden');$('portalGate').classList.remove('hidden');
  $('familyId').value='';$('lookupForm').reset();$('lookupForm').classList.remove('hidden');$('challengeForm').classList.add('hidden');$('challengeQuestions').innerHTML='';$('familyResult').className='result';$('ticketResult').className='result';$('requestForm').reset();delete $('requestForm').dataset.correctionPrepared;if(typeof selectedRequestFiles!=='undefined'){selectedRequestFiles=[];renderRequestFiles();$('messageCount').textContent='0 / 2500 حرف';$('requestedChanges').required=false}$('requestType').dispatchEvent(new Event('change'));hideMsg('lookupMsg');hideMsg('submitMsg');
