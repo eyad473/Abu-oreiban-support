@@ -695,6 +695,50 @@ async function loadResidentFund({silent=false}={}){
 }
 $('residentFundRefresh').addEventListener('click',async()=>{await loadResidentFund();});
 
+let fundSocket=null,fundRetry=null,fundUpdate=null,fundBackoff=2000;
+function closeFundLive(){
+ clearTimeout(fundRetry);
+ clearTimeout(fundUpdate);
+ const socket=fundSocket;
+ fundSocket=null;
+ if(socket)socket.close();
+}
+function connectFundLive(){
+ if(fundSocket||!supportSessionToken||!verifiedFamily||!navigator.onLine||document.hidden)return;
+ clearTimeout(fundRetry);
+ const token=supportSessionToken;
+ const url=new URL('/fund/resident/live',API);
+ url.protocol='wss:';
+ const socket=new WebSocket(url,['fund-live','session.'+token]);
+ fundSocket=socket;
+ const fallback=setTimeout(()=>{
+  if(fundSocket===socket&&socket.readyState!==WebSocket.OPEN)loadResidentFund({silent:true});
+ },3500);
+ socket.onopen=()=>{
+  clearTimeout(fallback);
+  if(fundSocket!==socket||token!==supportSessionToken)return;
+  fundBackoff=2000;
+  loadResidentFund({silent:true});
+ };
+ socket.onmessage=event=>{
+  if(fundSocket!==socket||token!==supportSessionToken||event.data!=='changed')return;
+  clearTimeout(fundUpdate);
+  fundUpdate=setTimeout(()=>loadResidentFund({silent:true}),150);
+ };
+ socket.onclose=()=>{
+  clearTimeout(fallback);
+  if(fundSocket!==socket)return;
+  fundSocket=null;
+  if(token!==supportSessionToken||document.hidden||!navigator.onLine)return;
+  if(!$('residentFundStatus').dataset.month)loadResidentFund({silent:true});
+  fundRetry=setTimeout(connectFundLive,fundBackoff);
+  fundBackoff=Math.min(fundBackoff*2,300000);
+ };
+}
+document.addEventListener('visibilitychange',()=>document.hidden?closeFundLive():connectFundLive());
+window.addEventListener('online',connectFundLive);
+window.addEventListener('offline',closeFundLive);
+
 // UI-only contribution phase: no client-side status changes or guessed family matches.
 let fundLastStatus=null;
 function fundDialog(title,description,icon='◷'){$('fundPaymentTitle').textContent=title;$('fundPaymentDescription').textContent=description;$('fundPaymentIcon').textContent=icon;$('fundPaymentModal').classList.add('open')}
@@ -794,7 +838,7 @@ async function aidLoad(force=false){
 $('aidRefresh').addEventListener('click',()=>aidLoad(true));
 $('aidTypeFilter').addEventListener('change',aidRender);$('aidMonthFilter').addEventListener('change',aidRender);$('aidSearch').addEventListener('input',aidRender);$('aidReset').addEventListener('click',()=>{$('aidTypeFilter').value='';$('aidMonthFilter').value='';$('aidSearch').value='';aidRender()});
 
-function unlockPortal(){aidRecords=[];aidLoaded=false; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); loadResidentFund(); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
+function unlockPortal(){aidRecords=[];aidLoaded=false; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); if(navigator.onLine&&!document.hidden&&window.WebSocket)connectFundLive();else loadResidentFund(); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
 let toastTimer;
 function toast(text,kind=''){const el=$('portalToast');if(!el)return;el.textContent=text;el.className='show '+kind;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',2600)}
 function updateConnection(){const el=$('connectionChip');if(!el)return;const online=navigator.onLine;el.textContent=online?'متصل بالإنترنت':'غير متصل';el.classList.toggle('offline',!online);const d=$('dashboardConnection');if(d)d.textContent=online?'متصل':'غير متصل'}
@@ -1191,7 +1235,7 @@ $('restartBtn').addEventListener('click',()=>{activeChallengeId='';supportSessio
 async function logoutPortal(){
  const token=supportSessionToken;
  try{if(token)await api('/support/logout',{});}catch(e){}
- localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;residentFundRequest++;resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
+ localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;residentFundRequest++;closeFundLive();resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
  stopFamilySyncTimers();
  $('portalMain').classList.add('hidden');$('portalHeader').classList.add('hidden');$('portalGate').classList.remove('hidden');
  $('familyId').value='';$('lookupForm').reset();$('lookupForm').classList.remove('hidden');$('challengeForm').classList.add('hidden');$('challengeQuestions').innerHTML='';$('familyResult').className='result';$('ticketResult').className='result';$('requestForm').reset();delete $('requestForm').dataset.correctionPrepared;if(typeof selectedRequestFiles!=='undefined'){selectedRequestFiles=[];renderRequestFiles();$('messageCount').textContent='0 / 2500 حرف';$('requestedChanges').required=false}$('requestType').dispatchEvent(new Event('change'));hideMsg('lookupMsg');hideMsg('submitMsg');
