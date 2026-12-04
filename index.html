@@ -236,6 +236,7 @@ body.large-text{font-size:18px}body.large-text .sub,body.large-text .field label
 .card-privacy-controls{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:#f6f9fb}.card-private-check{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:700;line-height:1.8;cursor:pointer}.card-private-check input{width:19px;height:19px;flex:none;accent-color:var(--teal);margin-top:3px}.digital-family-card{max-width:650px}.digital-card-meta-grid b{unicode-bidi:plaintext}
 
 /* Camp fund resident status: private, read-only, mobile-first */
+.resident-fund[hidden]{display:none}
 .resident-fund{margin:14px 0;padding:17px;border:1px solid #d7e4ed;border-radius:19px;background:linear-gradient(135deg,#fff,#f4f8fd);box-shadow:0 8px 22px #173b5a0a;direction:rtl}
 .resident-fund-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.resident-fund h3{font-size:16px;margin:0;color:#16334e}.resident-fund small{color:#63778a}.resident-fund-pill{padding:6px 10px;border-radius:99px;background:#eaf0f8;color:#315777;font-size:11px;font-weight:800}
 .resident-fund-pill.paid{background:#e5f5ec;color:#12623d}.resident-fund-pill.partial{background:#fff2dc;color:#87580c}.resident-fund-pill.unpaid{background:#fee2e2;color:#991b1b}
@@ -534,10 +535,10 @@ input[type="tel"],input[inputmode="numeric"],input[inputmode="tel"],.ticket {fon
 <button class="active" data-tab="home">الرئيسية</button><button data-tab="data">بياناتي</button><button data-tab="aid">مساعداتي</button><button data-tab="request">إرسال طلب</button><button data-tab="notifications"><svg class="official-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg> الإشعارات <span id="navBellCount" class="notification-count hidden">0</span></button>
 </nav>
 <section id="tab-home">
-<section class="resident-fund" id="residentFund" aria-label="مساهمة الأسرة الشهرية">
- <div class="resident-fund-head"><div><small>صندوق مخيم أبو عريبان</small><h3>المساهمة الشهرية — <span id="residentFundMonth"></span></h3></div><span id="residentFundStatus" class="resident-fund-pill">جارٍ التحقق</span></div>
+<section class="resident-fund" id="residentFund" hidden aria-label="مساهمة الأسرة الشهرية">
+ <div class="resident-fund-head"><div><small>صندوق مخيم أبو عريبان</small><h3>المساهمة الشهرية — <span id="residentFundMonth"></span></h3></div><span id="residentFundStatus" class="resident-fund-pill"></span></div>
  <div class="resident-fund-values"><div><small>المطلوب</small><strong id="residentFundRequired">—</strong></div><div><small>المدفوع</small><strong id="residentFundPaid">—</strong></div><div><small>المتبقي</small><strong id="residentFundRemaining">—</strong></div></div>
- <p class="resident-fund-message" id="residentFundMessage" role="status" aria-live="polite">جارٍ تحميل حالة المساهمة من الإدارة…</p>
+ <p class="resident-fund-message" id="residentFundMessage" role="status" aria-live="polite"></p>
  <div class="fund-actions"><button type="button" class="resident-fund-refresh" id="residentFundRefresh">تحديث حالة المساهمة</button><button type="button" class="btn secondary" id="fundAssistToggle" aria-expanded="false">الدفع عن أسر أخرى</button></div>
  <section class="fund-assist hidden" id="fundAssist" aria-label="الدفع عن أسر أخرى"><h4>المساهمة عن أسر أخرى</h4><p>اكتب ثلاثة أحرف على الأقل من اسم رب الأسرة للبحث، مع تجاهل الهمزات والتشكيل. لا تُعرض بيانات الهوية.</p><input id="fundFamilySearch" class="fund-search" autocomplete="off" placeholder="ابحث عن رب الأسرة بالاسم…" aria-label="بحث عن رب الأسرة"><div id="fundFamilyResults" class="fund-results" aria-live="polite"></div><div id="fundFamilyPicked" class="fund-picked"></div><div class="fund-assist-summary"><span>إجمالي المساهمات المختارة</span><strong id="fundAssistTotal">0.00 ₪</strong></div><p id="fundAssistNote" role="status">يتم اختيار الأسر فقط من سجلات الصندوق الرسمية، وليس من أسماء مكتوبة يدويًا.</p><button type="button" class="btn" id="fundAssistVerify" disabled>تحقّق من التحويل لهذه الأسر</button></section>
 </section>
@@ -661,7 +662,8 @@ $('homeDownloadCard').addEventListener('click',downloadDigitalCard);
 function residentFundCurrentMonth(){const d=new Date();const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Gaza',year:'numeric',month:'2-digit'}).formatToParts(d);const year=parts.find(x=>x.type==='year')?.value||'2026',month=parts.find(x=>x.type==='month')?.value||'11';return `${year}-${month}`<'2026-11'?'2026-11':`${year}-${month}`}
 let residentFundRequest=0,residentFundSession='';
 async function loadResidentFund({silent=false}={}){
- const badge=$('residentFundStatus'),message=$('residentFundMessage');if(!badge||!supportSessionToken||!verifiedFamily)return;
+ const card=$('residentFund'),badge=$('residentFundStatus'),message=$('residentFundMessage');
+ if(!supportSessionToken||!verifiedFamily)return;
  const request=++residentFundRequest,token=supportSessionToken;
  const refresh=$('residentFundRefresh');
  refresh.disabled=true;
@@ -669,29 +671,35 @@ async function loadResidentFund({silent=false}={}){
  if(badge.dataset.month!==month||residentFundSession!==token){
   badge.dataset.month=month;
   residentFundSession=token;
-  $('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');
-  badge.className='resident-fund-pill';badge.textContent='جارٍ التحقق';
-  for(const id of ['residentFundRequired','residentFundPaid','residentFundRemaining'])$(id).textContent='—';
+  card.hidden=true;
  }
- if(!silent)message.textContent='جارٍ جلب حالة المساهمة من إدارة المخيم…';
+ if(!silent&&!card.hidden)message.textContent='جارٍ تحديث حالة المساهمة…';
+ const connection=new AbortController();
+ const timeout=setTimeout(()=>connection.abort(),10000);
  try{
-  const r=await fetch(API+'/fund/resident/status?month='+encodeURIComponent(month),{headers:{'X-Support-Session':token},cache:'no-store'});
+  const r=await fetch(API+'/fund/resident/status?month='+encodeURIComponent(month),{headers:{'X-Support-Session':token},cache:'no-store',signal:connection.signal});
   const data=await r.json();
   if(request!==residentFundRequest||token!==supportSessionToken)return null;
   if(!r.ok||!data.ok||data.month!==month)throw Error(data.error||'تعذر تحديث حالة المساهمة');
   const money=n=>n==null?'—':(Number(n)/100).toFixed(2)+' ₪';
   $('residentFundRequired').textContent=money(data.requiredAgorot);$('residentFundPaid').textContent=money(data.paidAgorot);$('residentFundRemaining').textContent=money(data.remainingAgorot);
   const state=data.status;
-  $('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');
-  if(['paid','unpaid','partial'].includes(state))$('residentFund').classList.add('fund-'+state);
+  card.classList.remove('fund-paid','fund-unpaid','fund-partial');
+  if(['paid','unpaid','partial'].includes(state))card.classList.add('fund-'+state);
   badge.className='resident-fund-pill '+state;
   if(data.status==='paid'){badge.textContent='تم السداد';message.textContent='شكراً لأسرتكم الكريمة على مساهمتها في دعم صندوق مخيم أبو عريبان.'}
   else if(data.status==='partial'){badge.textContent='سداد جزئي';message.textContent='تم تسجيل مساهمة جزئية لأسرتكم. يظهر المبلغ المتبقي أعلاه.'}
   else if(state==='unknown'){badge.textContent='بحاجة لمراجعة';message.textContent='يرجى مراجعة الإدارة لتأكيد مكان إقامة الأسرة وتحديد المساهمة.'}
   else{badge.textContent='لم يسجل سداد';message.textContent='لم تُسجل مساهمة لهذا الشهر حتى الآن. إذا قمتم بالدفع، يرجى انتظار تأكيد الإدارة.'}
   return data;
- }catch(e){if(request!==residentFundRequest||token!==supportSessionToken)return null;$('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
- finally{if(request===residentFundRequest)refresh.disabled=false;}
+ }catch(e){if(request!==residentFundRequest||token!==supportSessionToken)return null;card.classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
+ finally{
+  clearTimeout(timeout);
+  if(request===residentFundRequest&&token===supportSessionToken){
+   refresh.disabled=false;
+   card.hidden=false;
+  }
+ }
 }
 $('residentFundRefresh').addEventListener('click',async()=>{await loadResidentFund();});
 
@@ -1259,7 +1267,7 @@ $('restartBtn').addEventListener('click',()=>{activeChallengeId='';supportSessio
 async function logoutPortal(){
  const token=supportSessionToken;
  try{if(token)await api('/support/logout',{});}catch(e){}
- localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;residentFundRequest++;closeFundLive();resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
+ localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;residentFundRequest++;$('residentFund').hidden=true;closeFundLive();resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
  stopFamilySyncTimers();
  $('portalMain').classList.add('hidden');$('portalHeader').classList.add('hidden');$('portalGate').classList.remove('hidden');
  $('familyId').value='';$('lookupForm').reset();$('lookupForm').classList.remove('hidden');$('challengeForm').classList.add('hidden');$('challengeQuestions').innerHTML='';$('familyResult').className='result';$('ticketResult').className='result';$('requestForm').reset();delete $('requestForm').dataset.correctionPrepared;if(typeof selectedRequestFiles!=='undefined'){selectedRequestFiles=[];renderRequestFiles();$('messageCount').textContent='0 / 2500 حرف';$('requestedChanges').required=false}$('requestType').dispatchEvent(new Event('change'));hideMsg('lookupMsg');hideMsg('submitMsg');
