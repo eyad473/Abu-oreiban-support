@@ -695,45 +695,69 @@ async function loadResidentFund({silent=false}={}){
 }
 $('residentFundRefresh').addEventListener('click',async()=>{await loadResidentFund();});
 
-let fundSocket=null,fundRetry=null,fundUpdate=null,fundBackoff=2000;
+let fundLive=null,fundRetry=null,fundUpdate=null,fundBackoff=2000;
 function closeFundLive(){
  clearTimeout(fundRetry);
  clearTimeout(fundUpdate);
- const socket=fundSocket;
- fundSocket=null;
- if(socket)socket.close();
+ const connection=fundLive;
+ fundLive=null;
+ connection?.abort();
 }
-function connectFundLive(){
- if(fundSocket||!supportSessionToken||!verifiedFamily||!navigator.onLine||document.hidden)return;
+async function connectFundLive(){
+ if(fundLive||!supportSessionToken||!verifiedFamily||!navigator.onLine||document.hidden)return;
  clearTimeout(fundRetry);
- const token=supportSessionToken;
- const url=new URL('/fund/resident/live',API);
- url.protocol='wss:';
- const socket=new WebSocket(url,['fund-live','session.'+token]);
- fundSocket=socket;
- const fallback=setTimeout(()=>{
-  if(fundSocket===socket&&socket.readyState!==WebSocket.OPEN)loadResidentFund({silent:true});
- },3500);
- socket.onopen=()=>{
-  clearTimeout(fallback);
-  if(fundSocket!==socket||token!==supportSessionToken)return;
-  fundBackoff=2000;
-  loadResidentFund({silent:true});
+ const token=supportSessionToken,connection=new AbortController();
+ fundLive=connection;
+ let ready=false,shouldReconnect=true,heartbeat;
+ const keepAlive=()=>{
+  clearTimeout(heartbeat);
+  heartbeat=setTimeout(()=>connection.abort(),65000);
  };
- socket.onmessage=event=>{
-  if(fundSocket!==socket||token!==supportSessionToken||event.data!=='changed')return;
-  clearTimeout(fundUpdate);
-  fundUpdate=setTimeout(()=>loadResidentFund({silent:true}),150);
- };
- socket.onclose=()=>{
-  clearTimeout(fallback);
-  if(fundSocket!==socket)return;
-  fundSocket=null;
-  if(token!==supportSessionToken||document.hidden||!navigator.onLine)return;
-  if(!$('residentFundStatus').dataset.month)loadResidentFund({silent:true});
-  fundRetry=setTimeout(connectFundLive,fundBackoff);
-  fundBackoff=Math.min(fundBackoff*2,300000);
- };
+ heartbeat=setTimeout(()=>connection.abort(),12000);
+ try{
+  const response=await fetch(API+'/fund/resident/stream',{
+   headers:{'X-Support-Session':token},cache:'no-store',signal:connection.signal,
+  });
+  if(response.status===401){
+   shouldReconnect=false;
+   await loadResidentFund({silent:true});
+   return;
+  }
+  if(!response.ok||!response.body)throw Error('الاتصال المباشر غير متاح');
+  keepAlive();
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer='';
+  while(fundLive===connection&&token===supportSessionToken){
+   const {value,done}=await reader.read();
+   if(done)break;
+   keepAlive();
+   buffer+=decoder.decode(value,{stream:true});
+   const lines=buffer.split('\n');
+   buffer=lines.pop();
+   for(const line of lines){
+    if(line==='data: ready'){
+     ready=true;
+     fundBackoff=2000;
+    }
+    if(line==='data: ready'||line==='data: changed'){
+     clearTimeout(fundUpdate);
+     fundUpdate=setTimeout(()=>loadResidentFund({silent:true}),100);
+    }
+   }
+  }
+ }catch{
+  if(!ready&&fundLive===connection&&residentFundSession!==token)loadResidentFund({silent:true});
+ }finally{
+  clearTimeout(heartbeat);
+  if(fundLive===connection){
+   fundLive=null;
+   if(shouldReconnect&&token===supportSessionToken&&!document.hidden&&navigator.onLine){
+    fundRetry=setTimeout(connectFundLive,fundBackoff);
+    fundBackoff=Math.min(fundBackoff*2,300000);
+   }
+  }
+  if(!connection.signal.aborted)connection.abort();
+ }
 }
 document.addEventListener('visibilitychange',()=>document.hidden?closeFundLive():connectFundLive());
 window.addEventListener('online',connectFundLive);
@@ -838,7 +862,7 @@ async function aidLoad(force=false){
 $('aidRefresh').addEventListener('click',()=>aidLoad(true));
 $('aidTypeFilter').addEventListener('change',aidRender);$('aidMonthFilter').addEventListener('change',aidRender);$('aidSearch').addEventListener('input',aidRender);$('aidReset').addEventListener('click',()=>{$('aidTypeFilter').value='';$('aidMonthFilter').value='';$('aidSearch').value='';aidRender()});
 
-function unlockPortal(){aidRecords=[];aidLoaded=false; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); if(navigator.onLine&&!document.hidden&&window.WebSocket)connectFundLive();else loadResidentFund(); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
+function unlockPortal(){aidRecords=[];aidLoaded=false; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); if(navigator.onLine&&!document.hidden)connectFundLive();else loadResidentFund(); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
 let toastTimer;
 function toast(text,kind=''){const el=$('portalToast');if(!el)return;el.textContent=text;el.className='show '+kind;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',2600)}
 function updateConnection(){const el=$('connectionChip');if(!el)return;const online=navigator.onLine;el.textContent=online?'متصل بالإنترنت':'غير متصل';el.classList.toggle('offline',!online);const d=$('dashboardConnection');if(d)d.textContent=online?'متصل':'غير متصل'}
