@@ -535,10 +535,10 @@ input[type="tel"],input[inputmode="numeric"],input[inputmode="tel"],.ticket {fon
 </nav>
 <section id="tab-home">
 <section class="resident-fund" id="residentFund" aria-label="مساهمة الأسرة الشهرية">
- <div class="resident-fund-head"><div><small>صندوق مخيم أبو عريبان</small><h3>المساهمة الشهرية — <span id="residentFundMonth">نوفمبر 2026</span></h3></div><span id="residentFundStatus" class="resident-fund-pill">جارٍ التحقق</span></div>
+ <div class="resident-fund-head"><div><small>صندوق مخيم أبو عريبان</small><h3>المساهمة الشهرية — <span id="residentFundMonth"></span></h3></div><span id="residentFundStatus" class="resident-fund-pill">جارٍ التحقق</span></div>
  <div class="resident-fund-values"><div><small>المطلوب</small><strong id="residentFundRequired">—</strong></div><div><small>المدفوع</small><strong id="residentFundPaid">—</strong></div><div><small>المتبقي</small><strong id="residentFundRemaining">—</strong></div></div>
  <p class="resident-fund-message" id="residentFundMessage" role="status" aria-live="polite">جارٍ تحميل حالة المساهمة من الإدارة…</p>
- <div class="fund-actions"><button type="button" class="resident-fund-refresh" id="residentFundRefresh">تحديث حالة المساهمة</button><button type="button" class="btn" id="fundCheckPayment">تحقّق من تحويل PalPay</button><button type="button" class="btn secondary" id="fundAssistToggle" aria-expanded="false">الدفع عن أسر أخرى</button></div>
+ <div class="fund-actions"><button type="button" class="resident-fund-refresh" id="residentFundRefresh">تحديث حالة المساهمة</button><button type="button" class="btn" id="fundCheckPayment">تابع تسجيل تحويل PalPay</button><button type="button" class="btn secondary" id="fundAssistToggle" aria-expanded="false">الدفع عن أسر أخرى</button></div>
  <section class="fund-assist hidden" id="fundAssist" aria-label="الدفع عن أسر أخرى"><h4>المساهمة عن أسر أخرى</h4><p>اكتب ثلاثة أحرف على الأقل من اسم رب الأسرة للبحث، مع تجاهل الهمزات والتشكيل. لا تُعرض بيانات الهوية.</p><input id="fundFamilySearch" class="fund-search" autocomplete="off" placeholder="ابحث عن رب الأسرة بالاسم…" aria-label="بحث عن رب الأسرة"><div id="fundFamilyResults" class="fund-results" aria-live="polite"></div><div id="fundFamilyPicked" class="fund-picked"></div><div class="fund-assist-summary"><span>إجمالي المساهمات المختارة</span><strong id="fundAssistTotal">0.00 ₪</strong></div><p id="fundAssistNote" role="status">يتم اختيار الأسر فقط من سجلات الصندوق الرسمية، وليس من أسماء مكتوبة يدويًا.</p><button type="button" class="btn" id="fundAssistVerify" disabled>تحقّق من التحويل لهذه الأسر</button></section>
 </section>
 <section class="home-dashboard" aria-label="ملخص الأسرة والخدمات">
@@ -651,6 +651,7 @@ function statusMarkup(value){
 
 function tab(name){
  if(name==='aid')aidLoad();
+ if(name==='home')fundStartPolling();
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.setAttribute('aria-current',b.dataset.tab===name?'page':'false')});
  ['home','data','aid','request','notifications'].forEach(t=>{const panel=$('tab-'+t),active=t===name;panel.classList.toggle('hidden',!active);if(active){panel.classList.remove('tab-enter');void panel.offsetWidth;panel.classList.add('tab-enter')}});
 }
@@ -659,23 +660,38 @@ $('homeDownloadCard').addEventListener('click',downloadDigitalCard);
 
 // Resident fund status is fetched from the official Worker, never calculated from local family data.
 function residentFundCurrentMonth(){const d=new Date();const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Gaza',year:'numeric',month:'2-digit'}).formatToParts(d);const year=parts.find(x=>x.type==='year')?.value||'2026',month=parts.find(x=>x.type==='month')?.value||'11';return `${year}-${month}`<'2026-11'?'2026-11':`${year}-${month}`}
+let residentFundRequest=0,residentFundSession='';
 async function loadResidentFund({silent=false}={}){
  const badge=$('residentFundStatus'),message=$('residentFundMessage');if(!badge||!supportSessionToken||!verifiedFamily)return;
+ const request=++residentFundRequest,token=supportSessionToken;
  const month=residentFundCurrentMonth();$('residentFundMonth').textContent=new Intl.DateTimeFormat('ar',{timeZone:'Asia/Gaza',month:'long',year:'numeric'}).format(new Date(month+'-15T12:00:00Z'));
- if(!silent && !badge.dataset.loaded){badge.textContent='جارٍ التحقق';message.textContent='جارٍ جلب حالة المساهمة من إدارة المخيم…';}
+ if(badge.dataset.month!==month||residentFundSession!==token){
+  badge.dataset.month=month;
+  residentFundSession=token;
+  $('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');
+  badge.className='resident-fund-pill';badge.textContent='جارٍ التحقق';
+  for(const id of ['residentFundRequired','residentFundPaid','residentFundRemaining'])$(id).textContent='—';
+ }
+ if(!silent)message.textContent='جارٍ جلب حالة المساهمة من إدارة المخيم…';
  try{
-  const r=await fetch(API+'/fund/resident/status?month='+encodeURIComponent(month),{headers:{'X-Support-Session':supportSessionToken},cache:'no-store'});
-  const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'تعذر تحديث حالة المساهمة');
-  const money=n=>(Number(n||0)/100).toFixed(2)+' ₪';
+  const r=await fetch(API+'/fund/resident/status?month='+encodeURIComponent(month),{headers:{'X-Support-Session':token},cache:'no-store'});
+  const data=await r.json();
+  if(request!==residentFundRequest||token!==supportSessionToken)return null;
+  if(!r.ok||!data.ok||data.month!==month)throw Error(data.error||'تعذر تحديث حالة المساهمة');
+  const money=n=>n==null?'—':(Number(n)/100).toFixed(2)+' ₪';
   $('residentFundRequired').textContent=money(data.requiredAgorot);$('residentFundPaid').textContent=money(data.paidAgorot);$('residentFundRemaining').textContent=money(data.remainingAgorot);
-  const state=['paid','unpaid','partial'].includes(data.status)?data.status:null;if(!state)throw Error('حالة سداد غير معروفة');$('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');$('residentFund').classList.add('fund-'+state);badge.className='resident-fund-pill '+state;badge.dataset.loaded='1';
+  const state=data.status;
+  $('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');
+  if(['paid','unpaid','partial'].includes(state))$('residentFund').classList.add('fund-'+state);
+  badge.className='resident-fund-pill '+state;
   if(data.status==='paid'){badge.textContent='تم السداد';message.textContent='شكراً لأسرتكم الكريمة على مساهمتها في دعم صندوق مخيم أبو عريبان.'}
   else if(data.status==='partial'){badge.textContent='سداد جزئي';message.textContent='تم تسجيل مساهمة جزئية لأسرتكم. يظهر المبلغ المتبقي أعلاه.'}
+  else if(state==='unknown'){badge.textContent='بحاجة لمراجعة';message.textContent='يرجى مراجعة الإدارة لتأكيد مكان إقامة الأسرة وتحديد المساهمة.'}
   else{badge.textContent='لم يسجل سداد';message.textContent='لم تُسجل مساهمة لهذا الشهر حتى الآن. إذا قمتم بالدفع، يرجى انتظار تأكيد الإدارة.'}
   return data;
- }catch(e){if(silent)return null;$('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
+ }catch(e){if(request!==residentFundRequest||token!==supportSessionToken)return null;$('residentFund').classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
 }
-$('residentFundRefresh').addEventListener('click',async()=>{await loadResidentFund({silent:true});});
+$('residentFundRefresh').addEventListener('click',async()=>{await loadResidentFund();});
 
 // UI-only contribution phase: no client-side status changes or guessed family matches.
 let fundLastStatus=null;
@@ -731,44 +747,44 @@ $('fundFamilySearch').addEventListener('input',()=>{
  if(q.length<3)return;
  fundSearchTimer=setTimeout(()=>fundSearchFamilies(q,seq),350);
 });
-// Real-time display: server remains the sole authority for paid status.
-let fundPollTimer=null, fundPollUntil=0, fundPollBusy=false, fundLastConfirmedMonth='';
+// Refresh the official status while the family dashboard is visible.
+let fundPollTimer=null,fundPollUntil=0,fundPollBusy=false;
 async function fundPollOnce(){
- if(!supportSessionToken||!verifiedFamily||fundPollBusy)return;
+ if(fundPollBusy||!supportSessionToken||!verifiedFamily||!navigator.onLine||
+  document.visibilityState!=='visible'||$('tab-home').classList.contains('hidden'))return;
  fundPollBusy=true;
+ const badge=$('residentFundStatus');
+ const current=residentFundSession===supportSessionToken&&badge.dataset.month===residentFundCurrentMonth();
+ const wasOutstanding=current&&['unpaid','partial'].some(status=>badge.classList.contains(status));
  try{
-  const wasPaid=$('residentFundStatus').textContent==='تم السداد';
   const data=await loadResidentFund({silent:true});
   if(data?.status==='paid'){
-   const month=residentFundCurrentMonth();
-   if(!wasPaid&&fundLastConfirmedMonth!==month){
-    fundDialog('تم التأكد من عملية التحويل','شكرًا لأسرتكم الكريمة على مساهمتكم في دعم صندوق مخيم أبو عريبان وتيسير أعماله.','✓');
-   }
-   fundLastConfirmedMonth=month;fundStopPolling();
+   fundPollUntil=0;
+   if(wasOutstanding)fundDialog('تم تسجيل سداد المساهمة','شكرًا لأسرتكم الكريمة على مساهمتكم في دعم صندوق مخيم أبو عريبان.','✓');
   }
  }finally{fundPollBusy=false}
 }
-function fundStopPolling(){if(fundPollTimer){clearInterval(fundPollTimer);fundPollTimer=null}}
-function fundStartPolling(){
- fundStopPolling();
- if(!supportSessionToken||!verifiedFamily)return;
- fundPollUntil=Date.now()+120000;
- fundPollOnce();
- fundPollTimer=setInterval(()=>{
-  if(!supportSessionToken||!verifiedFamily||Date.now()>fundPollUntil){fundStopPolling();return}
-  if(document.visibilityState==='visible'&&navigator.onLine)fundPollOnce();
- },4000);
+function fundStartPolling(fast=false){
+ clearTimeout(fundPollTimer);
+ if(fast)fundPollUntil=Date.now()+120000;
+ const tick=async()=>{
+  if(!supportSessionToken||!verifiedFamily||document.visibilityState!=='visible'||$('tab-home').classList.contains('hidden'))return;
+  await fundPollOnce();
+  if(fundPollTimer===timer)fundPollTimer=setTimeout(run,Date.now()<fundPollUntil?4000:15000);
+ };
+ const run=()=>{timer=fundPollTimer;tick()};
+ let timer=fundPollTimer=setTimeout(run,0);
 }
 $('fundCheckPayment').addEventListener('click',()=>{
  if(!supportSessionToken||!verifiedFamily)return fundDialog('يلزم تسجيل الدخول','يرجى التحقق من هوية رب الأسرة أولاً.','!');
- fundStartPolling();
- toast('جاري التحقق من المساهمة بالخلفية','ok');
+ fundStartPolling(true);
+ toast('جارٍ متابعة حالة السداد المسجلة عند الإدارة','ok');
 });
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&supportSessionToken&&verifiedFamily)fundStartPolling();
+ if(document.visibilityState==='visible')fundStartPolling();
+ else clearTimeout(fundPollTimer);
 });
-
-
+window.addEventListener('online',()=>fundStartPolling());
 
 // Distribution history is never persisted in localStorage or service-worker caches.
 let aidRecords=[];
@@ -815,7 +831,7 @@ async function aidLoad(force=false){
 $('aidRefresh').addEventListener('click',()=>aidLoad(true));
 $('aidTypeFilter').addEventListener('change',aidRender);$('aidMonthFilter').addEventListener('change',aidRender);$('aidSearch').addEventListener('input',aidRender);$('aidReset').addEventListener('click',()=>{$('aidTypeFilter').value='';$('aidMonthFilter').value='';$('aidSearch').value='';aidRender()});
 
-function unlockPortal(){aidRecords=[];aidLoaded=false; fundStartPolling(); $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
+function unlockPortal(){aidRecords=[];aidLoaded=false; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
 let toastTimer;
 function toast(text,kind=''){const el=$('portalToast');if(!el)return;el.textContent=text;el.className='show '+kind;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',2600)}
 function updateConnection(){const el=$('connectionChip');if(!el)return;const online=navigator.onLine;el.textContent=online?'متصل بالإنترنت':'غير متصل';el.classList.toggle('offline',!online);const d=$('dashboardConnection');if(d)d.textContent=online?'متصل':'غير متصل'}
@@ -1212,7 +1228,7 @@ $('restartBtn').addEventListener('click',()=>{activeChallengeId='';supportSessio
 async function logoutPortal(){
  const token=supportSessionToken;
  try{if(token)await api('/support/logout',{});}catch(e){}
- localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
+ localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;fundPollUntil=0;clearTimeout(fundPollTimer);resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
  stopFamilySyncTimers();
  $('portalMain').classList.add('hidden');$('portalHeader').classList.add('hidden');$('portalGate').classList.remove('hidden');
  $('familyId').value='';$('lookupForm').reset();$('lookupForm').classList.remove('hidden');$('challengeForm').classList.add('hidden');$('challengeQuestions').innerHTML='';$('familyResult').className='result';$('ticketResult').className='result';$('requestForm').reset();delete $('requestForm').dataset.correctionPrepared;if(typeof selectedRequestFiles!=='undefined'){selectedRequestFiles=[];renderRequestFiles();$('messageCount').textContent='0 / 2500 حرف';$('requestedChanges').required=false}$('requestType').dispatchEvent(new Event('change'));hideMsg('lookupMsg');hideMsg('submitMsg');
