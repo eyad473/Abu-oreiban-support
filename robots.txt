@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://abu-oreiban-support.eyad2000515.workers.dev/sitemap.xml
