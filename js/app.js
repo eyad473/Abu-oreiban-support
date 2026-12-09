@@ -481,10 +481,12 @@ const healthGroups=[
  {id:'breastfeeding',label:'مرضعة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19.5S4 15 4 9.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 8 1.8C20 15 12 19.5 12 19.5z"/></svg>',tone:'breastfeeding',flag:/(مرضعة|رضاعة\s*طبيعية|ترضع|الإرضاع|هل\s*هي\s*مرضعة)/i,detail:/(تفاصيل|عمر\s*الرضيع|مدة\s*الرضاعة|شرح)/i},
  {id:'injury',label:'إصابة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.8" y="8.3" width="18.4" height="7.4" rx="3.7" transform="rotate(-45 12 12)"/><path d="M10.6 10.6h.1M13.4 10.6h.1M10.6 13.4h.1M13.4 13.4h.1"/></svg>',tone:'injury',flag:/(إصابة|مصاب|إصابات|جريح|جرح|هل\s*يوجد.*إصابة)/i,detail:/(تفاصيل|سبب|نوع|مكان|شرح|طبيعة|وصف)/i}
 ];
+// Field names are compared after hamza normalisation (إصابة→اصابة), so the patterns must be normalised the same way.
+healthGroups.forEach(g=>{for(const k of ['flag','detail'])g[k]=new RegExp(g[k].source.replace(/[إأآٱ]/g,'ا').replace(/ى/g,'ي'),g[k].flags)});
 function normalizeHealthText(v){return String(v??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/ـ/g,'').replace(/[أإآٱ]/g,'ا').replace(/[ى]/g,'ي').replace(/[؟?]/g,'').replace(/[ًٌٍَُِّْ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();}
 function cleanFieldKey(v){return normalizeHealthText(v);}
-function isYes(v){if(v===true||v===1)return true;const x=normalizeHealthText(v);return /^(نعم|اجل|يوجد|موجود|مصاب|يعاني|حامل|مرضعة|yes|y|1|true)(\b|\s|[-،,:：])/i.test(x);}
-function isNo(v){if(v===false||v===0)return true;const x=normalizeHealthText(v);return /^(لا|كلا|لا يوجد|لايوجد|غير موجود|غير مصاب|غير معاق|لا يعاني|ليس لديه|ليس لها|no|n|0|false|لا ينطبق)(\b|\s|[-،,:：])/i.test(x);}
+function isYes(v){if(v===true||v===1)return true;const x=normalizeHealthText(v);return /^(نعم|اجل|يوجد|موجود|مصاب|يعاني|حامل|مرضعة|yes|y|1|true)($|\s|[-،,:：.])/i.test(x);}
+function isNo(v){if(v===false||v===0)return true;const x=normalizeHealthText(v);return /^(لا|كلا|لا يوجد|لايوجد|غير موجود|غير مصاب|غير معاق|لا يعاني|ليس لديه|ليس لها|no|n|0|false|لا ينطبق)($|\s|[-،,:：.])/i.test(x);}
 function healthFlagGroup(key){const k=cleanFieldKey(key);return healthGroups.find(g=>g.flag.test(k)&&!g.detail.test(k));}
 function healthDetailGroup(key){const k=cleanFieldKey(key);return healthGroups.find(g=>g.detail.test(k)&&((g.id==='chronic'&&/مرض/.test(k))||(g.id==='disability'&&/اعاق|عجز|نوع|درجة|طبيعة/.test(k))||(g.id==='pregnancy'&&/حمل|شهر/.test(k))||(g.id==='breastfeeding'&&/رضاع|رضيع/.test(k))||(g.id==='injury'&&/اصاب|جرح|سبب|مكان/.test(k))));}
 function isHealthField(key){return !!healthFlagGroup(key)||!!healthDetailGroup(key)||healthGroups.some(g=>g.flag.test(cleanFieldKey(key))||g.detail.test(cleanFieldKey(key)));}
