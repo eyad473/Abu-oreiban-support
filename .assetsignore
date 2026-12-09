@@ -5,3 +5,7 @@
 !robots.txt
 !sitemap.xml
 !google17777bc5c25a3d45.html
+!css/
+!css/*.css
+!js/
+!js/*.js
