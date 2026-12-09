@@ -25,7 +25,9 @@ const FAMILY = {
   fields: { 'رقم هوية الأسرة': '100000001', 'المحافظة الأصلية': 'غزة', 'حالة السكن الأصلي': 'مدمر كلياً', 'نوع السكن الحالي': 'خيمة' },
   members: [
     { 'اسم الفرد': 'رب أسرة تجريبي', 'صلة القرابة': 'رب الأسرة', 'رقم الهوية': '100000001', 'تاريخ الميلاد': '1980-01-01' },
-    { 'اسم الفرد': 'فرد تجريبي', 'صلة القرابة': 'ابن', 'رقم الهوية': '100000002', 'تاريخ الميلاد': '2010-01-01' },
+    // Health fields exactly as the Moood worker sends them (field names with «؟», values «نعم»/«لا»).
+    { 'اسم الفرد': 'فرد تجريبي', 'صلة القرابة': 'ابن', 'رقم الهوية': '100000002', 'تاريخ الميلاد': '2010-01-01',
+      'مرض مزمن؟': 'نعم', 'نوع المرض': 'ربو', 'إصابة؟': 'نعم', 'تفاصيل الإصابة': 'كسر في اليد', 'إعاقة؟': 'لا', 'حامل؟': 'لا', 'مرضعة؟': 'لا' },
   ],
 };
 const REQUESTS = [
@@ -170,6 +172,18 @@ test('request form: steps, validation, draft and submission', async () => {
   await context.close();
 });
 
+test('health conditions from Moood records are shown in «بياناتي»', async () => {
+  const { context, page } = await open();
+  await page.click('.nav [data-tab="data"]');
+  await page.waitForTimeout(400);
+  const tags = await page.$$eval('.health-tag', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
+  assert.equal(tags.length, 2, JSON.stringify(tags));
+  assert.ok(tags.some(t => t.includes('مرض مزمن') && t.includes('ربو')));
+  assert.ok(tags.some(t => t.includes('إصابة') && t.includes('كسر في اليد')));
+  await page.locator('.health-section').screenshot({ path: require('node:os').tmpdir() + '/health-section.png' });
+  await context.close();
+});
+
 test('family card flips and shows housing details on the back', async () => {
   const { context, page } = await open();
   await page.click('#familyCardFlip');
@@ -191,11 +205,28 @@ test('aid chips filter the history and notifications show status tracks', async 
   await context.close();
 });
 
-test('reduced motion: no reveal or tab animations are applied', async () => {
+test('reduced motion: no tab animation is applied', async () => {
   const { context, page } = await open({ reducedMotion: 'reduce' });
   await page.click('.nav [data-tab="data"]');
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('.reveal-pending, .tab-in-fwd, .tab-in-back').count(), 0);
+  assert.equal(await page.locator('.tab-fade').count(), 0);
+  await context.close();
+});
+
+test('switching tabs never widens or shifts the page sideways', async () => {
+  const { context, page } = await open();
+  await page.evaluate(() => window.scrollTo(0, 900));
+  for (const name of ['data', 'aid', 'request', 'notifications', 'home', 'data']) {
+    await page.click(`.nav [data-tab="${name}"]`);
+    for (const wait of [40, 120, 300]) {
+      await page.waitForTimeout(wait);
+      const s = await page.evaluate(() => ({ x: window.scrollX, w: document.documentElement.scrollWidth, vw: window.innerWidth,
+        hidden: [...document.querySelectorAll('#tab-' + document.querySelector('.nav button.active').dataset.tab + ' *')].filter(e => getComputedStyle(e).opacity === '0' && e.getClientRects().length && !e.closest('[aria-hidden="true"]')).length }));
+      assert.equal(s.x, 0, `no horizontal scroll on ${name}`);
+      assert.ok(s.w <= s.vw, `page not wider than the screen on ${name}`);
+      if (wait === 300) assert.equal(s.hidden, 0, `all content visible on ${name}`);
+    }
+  }
   await context.close();
 });
 
