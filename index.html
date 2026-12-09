@@ -284,10 +284,7 @@ body.large-text{font-size:var(--fs-xl)}body.large-text .sub,body.large-text .fie
 .resident-fund-pill.partial{background:#fef3c7;color:#92400e}
 .resident-fund-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.resident-fund-values>div{border:1px solid #e1e8ef;border-radius:var(--r-md);background:var(--surface);padding:10px 7px;min-width:0}.resident-fund-values small{display:block;font-size:var(--fs-2xs)}.resident-fund-values strong{display:block;margin-top:5px;color:var(--text-strong);font-size:var(--fs-lg)}
 .resident-fund-message{margin:8px 0 0;font-size:var(--fs-sm);line-height:1.9;color:#41596b}.resident-fund-refresh{border:1px solid #cadce8;border-radius:var(--r-sm);padding:7px 11px;background:var(--surface);color:#20547a;font:inherit;font-size:var(--fs-xs);font-weight:800;cursor:pointer}
-@media(max-width:370px){.resident-fund{padding:12px}.resident-fund-values strong{font-size:var(--fs-md)}}
-
-/* AI assistant: isolated, authenticated and mobile friendly */
-.ai-card{border:1px solid #cbdfe5;background:linear-gradient(145deg,#fff,#f3faf9)}.ai-heading{display:flex;gap:11px;align-items:center}.ai-mark{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:var(--r-lg);background:#dff1ee;color:#146e74;font-size:var(--fs-3xl)}.ai-heading h3{margin:0}.ai-chat{height:320px;max-height:55vh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface-2);padding:13px;display:flex;flex-direction:column;gap:10px;margin-top:12px}.ai-bubble{max-width:90%;padding:11px 13px;border-radius:var(--r-lg);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:var(--fs-md)}.ai-bubble.bot{align-self:flex-start;background:var(--surface);border:1px solid var(--border);color:var(--text-strong)}.ai-bubble.user{align-self:flex-end;background:#176b78;color:#fff}.ai-compose{display:flex;align-items:flex-end;gap:9px;margin-top:11px}.ai-compose textarea{flex:1;min-width:0;min-height:48px;max-height:130px;resize:vertical;border:1px solid #cbdbe4;border-radius:var(--r-md);padding:11px;font:inherit;font-size:var(--fs-md)}.ai-compose button{min-width:80px}.ai-privacy{font-size:var(--fs-xs);color:#657b89;line-height:1.8;margin:9px 0 0}.ai-status{font-size:var(--fs-sm);color:#92621a;margin-top:7px;min-height:18px}.ai-status.error{color:#b42318}@media(max-width:480px){.ai-chat{height:290px}.ai-compose{gap:6px}.ai-compose button{min-width:65px;padding:9px}}
+@media(max-width:370px){.resident-fund{padding:12px}.resident-fund-values strong{font-size:var(--fs-md)}}/* AI assistant: isolated{border:1px solid #cbdfe5;background:linear-gradient(145deg,#fff,#f3faf9)}@media(max-width:480px){}
 
 /* Camp contribution interface — phase 1. Server remains authoritative. */
 .fund-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}.fund-actions .btn{font-size:var(--fs-sm);min-height:41px}
@@ -663,6 +660,144 @@ html[data-theme="dark"] .nav-indicator{background:linear-gradient(135deg,#1c4a66
 body.reduce-motion .verify-check .pi path{stroke-dashoffset:0}
 body.reduce-motion .reveal-pending{opacity:1!important}
 </style>
+<style id="interactive-system">
+/* ============================================================
+   Phase 3 — Interactive interface: request steps, family card
+   flip, aid timeline, notification centre, dialogs, pull-to-refresh.
+   ============================================================ */
+
+/* ---------- Request form: steps ---------- */
+.req-progress{list-style:none;margin:16px 0 8px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;counter-reset:none}
+.req-progress li{display:flex;align-items:center;gap:8px;min-width:0;color:var(--text-muted);font-size:var(--fs-xs);font-weight:700}
+.req-num{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:50%;border:1.5px solid var(--border-strong);background:var(--surface);font-size:var(--fs-sm);font-weight:800;transition:background-color .3s,border-color .3s,color .3s,transform .3s var(--ease-spring)}
+.req-name{min-width:0;line-height:1.4}
+.req-progress li.is-current{color:var(--text-strong)}
+.req-progress li.is-current .req-num{border-color:var(--brand-500);background:var(--brand-500);color:#fff;transform:scale(1.08)}
+.req-progress li.is-done .req-num{border-color:var(--brand-500);color:var(--brand-500);background:#168b8614}
+.req-progress li.is-done .req-num{font-size:0}
+.req-progress li.is-done .req-num:before{content:"";width:9px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.req-bar{height:4px;border-radius:var(--r-pill);background:var(--surface-3);overflow:hidden;margin-bottom:16px}
+.req-bar span{display:block;height:100%;width:var(--req-progress,33%);margin-inline-start:0;background:linear-gradient(90deg,#168b86,#176b87);border-radius:inherit;transition:width .45s var(--ease-out)}
+.req-step{border:0;margin:0;padding:0;min-width:0}
+.req-step.req-step-in{animation:tabInFwd .32s var(--ease-out) both}
+.req-step.req-step-back{animation:tabInBack .32s var(--ease-out) both}
+.req-legend{padding:0;margin:0 0 12px;font-size:var(--fs-lg);font-weight:800;color:var(--text-strong)}
+.req-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.req-type{position:relative;display:flex;align-items:center;gap:11px;min-width:0;padding:14px 12px;text-align:start;border:1.5px solid var(--border);border-radius:var(--r-lg);background:var(--surface);color:var(--text);font:inherit;cursor:pointer;
+  transition:border-color .2s,box-shadow .2s,transform .2s var(--ease-out),background-color .2s}
+.req-type:hover{border-color:var(--border-strong);transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.req-type:active{transform:scale(.985)}
+.req-type[aria-checked="true"]{border-color:var(--brand-500);background:#168b860d;box-shadow:0 0 0 3px #168b861f}
+.req-type-ico{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:var(--r-md);background:var(--surface-3);color:var(--brand-600)}
+.req-type-ico .pi{width:21px;height:21px}
+.req-type[aria-checked="true"] .req-type-ico{background:var(--brand-500);color:#fff}
+.req-type-text{min-width:0}.req-type-text b{display:block;font-size:var(--fs-md);color:var(--text-strong)}.req-type-text small{display:block;margin-top:2px;font-size:var(--fs-2xs);color:var(--text-muted);line-height:1.5}
+.req-type-check{position:absolute;top:8px;left:8px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--brand-500);color:#fff;opacity:0;transform:scale(.4);transition:opacity .2s,transform .3s var(--ease-spring)}
+.req-type-check .pi{width:13px;height:13px;stroke-width:3}
+.req-type[aria-checked="true"] .req-type-check{opacity:1;transform:none}
+.req-nav{margin-top:18px}
+.req-nav .btn{flex:1 1 140px}
+.field-foot{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.field-error{display:block;min-height:0;color:var(--danger);font-size:var(--fs-xs);font-weight:700;line-height:1.6}
+.field-error:empty{display:none}
+.field.is-invalid input,.field.is-invalid textarea{border-color:var(--danger)!important;box-shadow:0 0 0 3px #b4231818!important}
+.field.is-valid input,.field.is-valid textarea{border-color:#2f9a6a!important}
+@keyframes fieldShake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+.field.shake{animation:fieldShake .38s ease}
+.req-draft{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:14px;border:1px solid #f1dfad;border-radius:var(--r-md);background:var(--warning-soft);color:var(--warning);font-size:var(--fs-xs)}
+.req-draft span{display:flex;align-items:center;gap:8px}.req-draft .pi{width:18px;height:18px}
+.req-draft button{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:4px}
+.req-review{margin-top:14px;padding:14px;border:1px dashed var(--border-strong);border-radius:var(--r-lg);background:var(--surface-2)}
+.req-review h4{margin:0 0 10px;font-size:var(--fs-base);color:var(--text-strong)}
+.req-review dl{margin:0;display:grid;gap:9px}
+.req-review dl>div{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:start}
+.req-review dt{color:var(--text-muted);font-size:var(--fs-xs);font-weight:700}
+.req-review dd{margin:0;color:var(--text-strong);font-size:var(--fs-sm);line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.req-review .req-edit{border:0;background:none;color:var(--brand-600);font:inherit;font-size:var(--fs-xs);font-weight:800;cursor:pointer;padding:0;margin-top:10px;text-decoration:underline}
+@media(max-width:480px){.req-type-grid{grid-template-columns:1fr}.req-progress .req-name{font-size:var(--fs-2xs)}.req-review dl>div{grid-template-columns:1fr;gap:2px}}
+
+/* ---------- Family card: tilt + flip ---------- */
+.card-flip{perspective:1200px;-webkit-tap-highlight-color:transparent}
+.card-flip-inner{position:relative;display:grid;transform-style:preserve-3d;transition:transform .7s var(--ease-out);
+  transform:rotateX(var(--tilt-x,0deg)) rotateY(calc(var(--tilt-y,0deg) + var(--flip,0deg)))}
+.card-flip.is-tilting .card-flip-inner{transition:transform .12s linear}
+.card-flip.is-flipped{--flip:180deg}
+.card-face{grid-area:1/1;-webkit-backface-visibility:hidden;backface-visibility:hidden;min-width:0}
+.card-face>.digital-family-card{height:100%}
+.card-back{transform:rotateY(180deg)}
+.card-flip .digital-family-card{cursor:pointer;user-select:none}
+.card-flip .digital-family-card:before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(circle at var(--glare-x,50%) var(--glare-y,0%),#ffffff2e,transparent 55%);opacity:var(--glare,0);transition:opacity .3s}
+.digital-card-back{display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.back-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:8px 0}
+.back-grid small{display:block;color:#c9dce5;font-size:var(--fs-2xs)}
+.back-grid b{display:block;margin-top:3px;font-size:var(--fs-base);overflow-wrap:anywhere}
+.card-flip-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 2px 0;color:var(--text-muted);font-size:var(--fs-2xs)}
+.card-flip-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--border);border-radius:var(--r-pill);background:var(--surface);color:var(--brand-600);font:inherit;font-size:var(--fs-xs);font-weight:800;cursor:pointer}
+.card-flip-btn .pi{width:16px;height:16px;transition:transform .5s var(--ease-out)}
+.card-flip.is-flipped~.card-flip-hint .card-flip-btn .pi{transform:rotate(180deg)}
+
+/* ---------- Aid timeline ---------- */
+.aid-chips{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px;margin:4px 0 2px;scrollbar-width:none}
+.aid-chips::-webkit-scrollbar{display:none}
+.aid-chips button{flex:0 0 auto;padding:7px 13px;border:1px solid var(--border);border-radius:var(--r-pill);background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-xs);font-weight:700;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
+.aid-chips button[aria-pressed="true"]{background:var(--brand-900);border-color:var(--brand-900);color:#fff}
+html[data-theme="dark"] .aid-chips button[aria-pressed="true"]{background:#1f6a7a;border-color:#1f6a7a}
+#aidList:not(.aid-state){position:relative;padding-inline-start:24px}
+#aidList:not(.aid-state):before{content:"";position:absolute;inset-block:8px;inset-inline-start:8px;width:2px;border-radius:2px;background:linear-gradient(var(--brand-500),var(--border) 85%)}
+#aidList:not(.aid-state) .aid-month{position:relative}
+#aidList:not(.aid-state) .aid-month:before{content:"";position:absolute;inset-inline-start:-22px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--surface);border:3px solid var(--brand-500);box-sizing:border-box}
+#aidList:not(.aid-state) .aid-entry{position:relative}
+#aidList:not(.aid-state) .aid-entry:before{content:"";position:absolute;inset-inline-start:-19px;top:22px;width:6px;height:6px;border-radius:50%;background:var(--brand-500);box-shadow:0 0 0 3px var(--surface)}
+#aidList:not(.aid-state) .aid-entry:hover{border-color:var(--border-strong);box-shadow:var(--shadow-sm)}
+
+/* ---------- Notification centre ---------- */
+.req-track{list-style:none;display:flex;align-items:flex-start;margin:12px 0 4px;padding:0}
+.req-track li{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;text-align:center;color:var(--text-subtle);font-size:var(--fs-2xs);font-weight:700}
+.req-track li:before{content:"";position:absolute;top:7px;inset-inline-end:50%;width:100%;height:2px;background:var(--border);z-index:0}
+.req-track li:first-child:before{display:none}
+.req-track .dot{position:relative;z-index:1;width:16px;height:16px;border-radius:50%;background:var(--surface);border:2px solid var(--border-strong)}
+.req-track li.done{color:var(--text-muted)}
+.req-track li.done .dot{background:var(--brand-500);border-color:var(--brand-500)}
+.req-track li.done:before,.req-track li.current:before{background:var(--brand-500)}
+.req-track li.current{color:var(--text-strong)}
+.req-track li.current .dot{border-color:var(--brand-500);background:var(--surface);box-shadow:0 0 0 4px #168b8626}
+.req-track li.current .dot:after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--brand-500)}
+.req-track.is-rejected li.current .dot{border-color:var(--danger);box-shadow:0 0 0 4px #b4231820}
+.req-track.is-rejected li.current .dot:after{background:var(--danger)}
+@keyframes trackPulse{0%{box-shadow:0 0 0 0 #168b8655}100%{box-shadow:0 0 0 9px #168b8600}}
+.req-track:not(.is-final) li.current .dot{animation:trackPulse 1.8s ease-out infinite}
+[data-notice-unread="true"]{position:relative;border-color:#9fd2cf!important;background:linear-gradient(120deg,#168b860a,transparent 60%),var(--surface)!important}
+[data-notice-unread="true"]:after{content:"جديد";position:absolute;top:-8px;left:12px;padding:2px 9px;border-radius:var(--r-pill);background:var(--brand-500);color:#fff;font-size:var(--fs-2xs);font-weight:800;box-shadow:0 4px 10px #168b8633}
+html[data-theme="dark"] [data-notice-unread="true"]{border-color:#2c6d6a!important}
+@keyframes badgePop{0%{transform:scale(.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+.notification-count.pop{animation:badgePop .45s var(--ease-spring)}
+
+/* Pull to refresh (mobile, notifications tab) */
+.ptr{display:flex;align-items:center;justify-content:center;gap:8px;height:0;overflow:hidden;color:var(--text-muted);font-size:var(--fs-xs);font-weight:700;transition:height .25s var(--ease-out)}
+.ptr .pi{width:18px;height:18px;transition:transform .2s}
+.ptr.ready .pi{transform:rotate(180deg)}
+.ptr.loading .pi{animation:spin .8s linear infinite}
+
+/* ---------- Non-blocking dialog ---------- */
+.ui-dialog{position:fixed;inset:0;z-index:10040;display:grid;place-items:center;padding:20px;background:#0b223d80;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);opacity:0;transition:opacity .2s ease}
+.ui-dialog.open{opacity:1}
+.ui-dialog-box{width:min(100%,400px);padding:22px 20px 18px;border:1px solid var(--border);border-radius:var(--r-2xl);background:var(--surface);box-shadow:var(--shadow-lg);transform:translateY(14px) scale(.97);transition:transform .28s var(--ease-out)}
+.ui-dialog.open .ui-dialog-box{transform:none}
+.ui-dialog-box p{margin:0 0 16px;color:var(--text-strong);font-size:var(--fs-base);font-weight:700;line-height:1.9}
+.ui-dialog-box .actions{display:flex;gap:9px}.ui-dialog-box .btn{flex:1}
+
+/* ---------- Toast polish ---------- */
+#portalToast{display:flex;align-items:center;gap:8px}
+#portalToast:before{content:"";width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#ffffffb0}
+#portalToast.ok:before{background:#9ff0c6}#portalToast.err:before{background:#ffc0b8}
+
+@media(prefers-reduced-motion:reduce){
+  .card-flip-inner,.req-bar span,.req-num,.req-type,.req-type-check,.ui-dialog,.ui-dialog-box{transition:none!important}
+  .req-step,.field.shake,.req-track li.current .dot,.notification-count.pop{animation:none!important}
+}
+body.reduce-motion .card-flip-inner{transition:none!important}
+</style>
 <style id="auto-dark-theme">
 /* AUTO-GENERATED by tools/build-dark-theme.py — do not edit by hand. */
 html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
@@ -904,15 +1039,6 @@ html[data-theme="dark"] .resident-fund-values>div{border:1px solid #333d48;backg
 html[data-theme="dark"] .resident-fund-values strong{color:var(--text-strong)}
 html[data-theme="dark"] .resident-fund-message{color:#b0c0cb}
 html[data-theme="dark"] .resident-fund-refresh{border:1px solid #354753;background:var(--surface);color:#a5c7e1}
-html[data-theme="dark"] .ai-card{border:1px solid #384b51;background:linear-gradient(145deg,#161d24,#192b28)}
-html[data-theme="dark"] .ai-mark{background:#203431;color:#a7e5e9}
-html[data-theme="dark"] .ai-chat{border:1px solid var(--border);background:var(--surface-2)}
-html[data-theme="dark"] .ai-bubble.bot{background:var(--surface);border:1px solid var(--border);color:var(--text-strong)}
-html[data-theme="dark"] .ai-bubble.user{background:#176b78;color:#fff}
-html[data-theme="dark"] .ai-compose textarea{border:1px solid #394851}
-html[data-theme="dark"] .ai-privacy{color:#a5adb2}
-html[data-theme="dark"] .ai-status{color:#e4c697}
-html[data-theme="dark"] .ai-status.error{color:#e48d86}
 html[data-theme="dark"] .fund-assist{border:1px solid #33454d;background:var(--surface)}
 html[data-theme="dark"] .fund-assist h4{color:var(--text-strong)}
 html[data-theme="dark"] .fund-assist p{color:#a7adb4}
@@ -1041,6 +1167,66 @@ html[data-theme="dark"] .aid-state.is-loading{border:0;background:transparent}
 html[data-theme="dark"] .announcement-loading.is-skeleton{border:0}
 html[data-theme="dark"] .is-pending-count{color:transparent!important;background:linear-gradient(90deg,var(--surface-3) 25%,var(--surface) 45%,var(--surface-3) 65%)}
 html[data-theme="dark"] .verify-check:after{border:2px solid #08744355}
+html[data-theme="dark"] .req-progress li{color:var(--text-muted)}
+html[data-theme="dark"] .req-num{border:1.5px solid var(--border-strong);background:var(--surface)}
+html[data-theme="dark"] .req-progress li.is-current{color:var(--text-strong)}
+html[data-theme="dark"] .req-progress li.is-current .req-num{border-color:var(--brand-500);background:var(--brand-500);color:#fff}
+html[data-theme="dark"] .req-progress li.is-done .req-num{border-color:var(--brand-500);color:var(--brand-500);background:#168b8614}
+html[data-theme="dark"] .req-progress li.is-done .req-num:before{border:solid currentColor}
+html[data-theme="dark"] .req-bar{background:var(--surface-3)}
+html[data-theme="dark"] .req-bar span{background:linear-gradient(90deg,#168b86,#176b87)}
+html[data-theme="dark"] .req-step{border:0}
+html[data-theme="dark"] .req-legend{color:var(--text-strong)}
+html[data-theme="dark"] .req-type{border:1.5px solid var(--border);background:var(--surface);color:var(--text)}
+html[data-theme="dark"] .req-type:hover{border-color:var(--border-strong);box-shadow:var(--shadow-sm)}
+html[data-theme="dark"] .req-type[aria-checked="true"]{border-color:var(--brand-500);background:#168b860d;box-shadow:0 0 0 3px #00000065}
+html[data-theme="dark"] .req-type-ico{background:var(--surface-3);color:var(--brand-600)}
+html[data-theme="dark"] .req-type[aria-checked="true"] .req-type-ico{background:var(--brand-500);color:#fff}
+html[data-theme="dark"] .req-type-text b{color:var(--text-strong)}
+html[data-theme="dark"] .req-type-text small{color:var(--text-muted)}
+html[data-theme="dark"] .req-type-check{background:var(--brand-500);color:#fff}
+html[data-theme="dark"] .field-error{color:var(--danger)}
+html[data-theme="dark"] .field.is-invalid input,html[data-theme="dark"] .field.is-invalid textarea{border-color:var(--danger)!important;box-shadow:0 0 0 3px #00000053!important}
+html[data-theme="dark"] .field.is-valid input,html[data-theme="dark"] .field.is-valid textarea{border-color:#2f9a6a!important}
+html[data-theme="dark"] .req-draft{border:1px solid #5d5235;background:var(--warning-soft);color:var(--warning)}
+html[data-theme="dark"] .req-draft button{border:0;background:transparent;color:inherit}
+html[data-theme="dark"] .req-review{border:1px dashed var(--border-strong);background:var(--surface-2)}
+html[data-theme="dark"] .req-review h4{color:var(--text-strong)}
+html[data-theme="dark"] .req-review dt{color:var(--text-muted)}
+html[data-theme="dark"] .req-review dd{color:var(--text-strong)}
+html[data-theme="dark"] .req-review .req-edit{border:0;background:none;color:var(--brand-600)}
+html[data-theme="dark"] .card-flip .digital-family-card:before{background:radial-gradient(circle at var(--glare-x,50%) var(--glare-y,0%),#ffffff2e,transparent 55%)}
+html[data-theme="dark"] .back-grid small{color:#c9dce5}
+html[data-theme="dark"] .card-flip-hint{color:var(--text-muted)}
+html[data-theme="dark"] .card-flip-btn{border:1px solid var(--border);background:var(--surface);color:var(--brand-600)}
+html[data-theme="dark"] .aid-chips button{border:1px solid var(--border);background:var(--surface);color:var(--text)}
+html[data-theme="dark"] .aid-chips button[aria-pressed="true"]{background:var(--brand-900);border-color:var(--brand-900);color:#fff}
+html[data-theme="dark"][data-theme="dark"] .aid-chips button[aria-pressed="true"]{background:#1f6a7a;border-color:#1f6a7a}
+html[data-theme="dark"] #aidList:not(.aid-state):before{background:linear-gradient(var(--brand-500),var(--border) 85%)}
+html[data-theme="dark"] #aidList:not(.aid-state) .aid-month:before{background:var(--surface);border:3px solid var(--brand-500)}
+html[data-theme="dark"] #aidList:not(.aid-state) .aid-entry:before{background:var(--brand-500);box-shadow:0 0 0 3px var(--surface)}
+html[data-theme="dark"] #aidList:not(.aid-state) .aid-entry:hover{border-color:var(--border-strong);box-shadow:var(--shadow-sm)}
+html[data-theme="dark"] .req-track li{color:var(--text-subtle)}
+html[data-theme="dark"] .req-track li:before{background:var(--border)}
+html[data-theme="dark"] .req-track .dot{background:var(--surface);border:2px solid var(--border-strong)}
+html[data-theme="dark"] .req-track li.done{color:var(--text-muted)}
+html[data-theme="dark"] .req-track li.done .dot{background:var(--brand-500);border-color:var(--brand-500)}
+html[data-theme="dark"] .req-track li.done:before,html[data-theme="dark"] .req-track li.current:before{background:var(--brand-500)}
+html[data-theme="dark"] .req-track li.current{color:var(--text-strong)}
+html[data-theme="dark"] .req-track li.current .dot{border-color:var(--brand-500);background:var(--surface);box-shadow:0 0 0 4px #00000077}
+html[data-theme="dark"] .req-track li.current .dot:after{background:var(--brand-500)}
+html[data-theme="dark"] .req-track.is-rejected li.current .dot{border-color:var(--danger);box-shadow:0 0 0 4px #00000068}
+html[data-theme="dark"] .req-track.is-rejected li.current .dot:after{background:var(--danger)}
+html[data-theme="dark"] [data-notice-unread="true"]{border-color:#426361!important;background:linear-gradient(120deg,#168b860a,transparent 60%),var(--surface)!important}
+html[data-theme="dark"] [data-notice-unread="true"]:after{background:var(--brand-500);color:#fff;box-shadow:0 4px 10px #00000099}
+html[data-theme="dark"][data-theme="dark"] [data-notice-unread="true"]{border-color:#2c6d6a!important}
+html[data-theme="dark"] .ptr{color:var(--text-muted)}
+html[data-theme="dark"] .ui-dialog{background:#0b223d80}
+html[data-theme="dark"] .ui-dialog-box{border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-lg)}
+html[data-theme="dark"] .ui-dialog-box p{color:var(--text-strong)}
+html[data-theme="dark"] #portalToast:before{background:#161d24b0}
+html[data-theme="dark"] #portalToast.ok:before{background:#26523b}
+html[data-theme="dark"] #portalToast.err:before{background:#43231f}
 </style>
 <style id="design-system">
 /* ============================================================
@@ -1097,9 +1283,7 @@ html.theme-switching,html.theme-switching *,html.theme-switching *:before,html.t
 .gate-lock .pi{width:30px;height:30px;stroke-width:1.6}
 .verify-check .pi{width:40px;height:40px;stroke-width:2.4}
 .home-stat-icon .pi,.service-guide-icon .pi,.health-section-mark .pi{width:21px;height:21px}
-.ai-mark .pi{width:20px;height:20px}
-.health-symbol .pi{width:15px;height:15px;stroke-width:2}
-.logo,.gate-emblem,.session-boot-mark,.verify-check,.home-stat-icon,.service-guide-icon,.health-section-mark,.ai-mark,.health-symbol{display:grid;place-items:center}
+.health-symbol .pi{width:15px;height:15px;stroke-width:2}.logo,.gate-emblem,.session-boot-mark,.verify-check,.home-stat-icon,.service-guide-icon,.health-section-mark,.health-symbol{display:grid;place-items:center}
 
 /* Theme toggle */
 .brand,.gate-brand{position:relative}
@@ -1185,18 +1369,12 @@ input::placeholder,textarea::placeholder{color:var(--text-subtle)}
   <button type="button" class="home-shortcut" id="homeDownloadCard"><span class="shortcut-icon"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><path d="M7 14h4M7 17h2.5"/><rect x="15" y="13" width="2.6" height="3.6" rx=".6"/></svg></span><span><b>بطاقتي الرقمية</b><small>تنزيل بطاقة الأسرة</small></span><i><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></i></button>
  </div>
  <div class="home-latest" id="homeLatestUpdate" aria-live="polite"><span class="home-latest-dot"></span><span><b>آخر المستجدات</b><small id="homeLatestText">ستظهر هنا آخر تحديثات طلباتك بعد تحميلها.</small></span><button type="button" data-go-tab="notifications">عرض</button></div>
+<div class="home-latest home-latest-aid" id="homeLatestAid" aria-live="polite"><span class="home-latest-dot"></span><span><b>آخر مساعدة مستلمة</b><small id="homeLatestAidText">جارٍ تجهيز ملخص المساعدات…</small></span><button type="button" data-go-tab="aid">السجل</button></div>
 </section>
 
-<section class="card ai-card" id="aiAssistantCard" aria-label="المساعد الذكي لمخيم أبو عريبان">
- <div class="ai-heading"><span class="ai-mark" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5 13.8 9 19.5 11l-5.7 2L12 18.5 10.2 13 4.5 11l5.7-2z"/><path d="M19 3v3M17.5 4.5h3"/></svg></span><div><h3>المساعد الذكي للمخيم</h3><p class="sub" style="margin:2px 0 0">إرشادات عامة ومساعدة في استخدام خدمات البوابة</p></div></div>
- <div class="ai-chat" id="aiChatLog" role="log" aria-live="polite" aria-relevant="additions text"><div class="ai-bubble bot">أهلاً وسهلاً! اسألني عن كيفية استخدام البوابة أو الخدمات العامة. الشكاوى والطلبات الروتينية الواضحة قد تُسجَّل تلقائياً لدى الإدارة دون تأكيد منفصل، وستحصل على رقم متابعة. للاستفسارات العامة يمكنك التحدث معي.</div></div>
- <form id="aiChatForm" class="ai-compose"><label for="aiChatInput" class="hidden">اكتب سؤالك</label><textarea id="aiChatInput" maxlength="1000" rows="2" placeholder="اكتب سؤالك هنا…" required></textarea><button class="btn" type="submit" id="aiSendBtn">إرسال</button></form>
- <div class="notice" style="margin-top:8px">تنويه: عند كتابة شكوى أو طلب خدمات روتيني واضح، قد يُسجَّل تلقائياً في صندوق الإدارة دون موافقة إضافية. لا تكتب أرقام الهوية أو تفاصيل صحية حساسة هنا.</div><div id="aiChatStatus" class="ai-status" role="status" aria-live="polite"></div>
- <p class="ai-privacy">المساعد تجريبي، وقد يخطئ. لا تكتب أرقام الهوية أو المعلومات الطبية أو كلمات المرور. إجاباته ليست قرارات رسمية بشأن المساعدات أو الطلبات.</p>
-</section>
 <section class="card" id="announcementsCard"><div class="section-heading"><div><h3>إعلانات إدارة المخيم</h3><p class="sub" style="margin:3px 0 0">التعميمات والتنويهات المعتمدة من إدارة المخيم</p></div><span class="pill">الإعلانات الرسمية</span></div><button type="button" class="btn secondary" id="refreshAnnouncements" style="margin-bottom:10px">تحديث الإعلانات</button><div id="announcementsContent"><div class="announcement-loading is-skeleton" role="status"><div class="sk-group" aria-hidden="true"><div class="sk-item"><span class="sk sk-title"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></div><div class="sk-item"><span class="sk sk-title"></span><span class="sk sk-line short"></span></div></div><span class="visually-hidden">جارٍ تحميل الإعلانات الرسمية…</span></div></div></section>
 <section class="card" id="digitalCardSection"><div class="section-heading"><div><h3>بطاقتي الرقمية</h3><p class="sub" style="margin:3px 0 0">بطاقة تعريف الأسرة — احفظها كصورة على هاتفك</p></div><span class="pill">خاصة</span></div>
-<div id="digitalFamilyCard" class="digital-family-card"><div class="digital-card-top"><b>⌂ مخيم أبو عريبان</b><span class="digital-card-brand">البطاقة الرقمية للأسرة</span></div><div class="digital-card-title">بطاقة الأسرة</div><div class="digital-card-name" id="digitalFamilyName">تظهر بعد التحقق</div><div class="digital-card-meta digital-card-meta-grid"><div><small>رقم الهوية</small><b id="digitalFamilyId">—</b></div><div><small>عدد أفراد الأسرة</small><b id="digitalFamilyCount">—</b></div><div><small>رقم الجوال</small><b id="digitalFamilyPhone">—</b></div></div><div class="digital-card-bottom"><span>بطاقة تعريفية داخل البوابة وليست وثيقة رسمية لإثبات الهوية</span><span>2026</span></div></div>
+<div class="card-flip" id="familyCardFlip"><div class="card-flip-inner"><div class="card-face card-front"><div id="digitalFamilyCard" class="digital-family-card"><div class="digital-card-top"><b>مخيم أبو عريبان</b><span class="digital-card-brand">البطاقة الرقمية للأسرة</span></div><div class="digital-card-title">بطاقة الأسرة</div><div class="digital-card-name" id="digitalFamilyName">تظهر بعد التحقق</div><div class="digital-card-meta digital-card-meta-grid"><div><small>رقم الهوية</small><b id="digitalFamilyId">—</b></div><div><small>عدد أفراد الأسرة</small><b id="digitalFamilyCount">—</b></div><div><small>رقم الجوال</small><b id="digitalFamilyPhone">—</b></div></div><div class="digital-card-bottom"><span>بطاقة تعريفية داخل البوابة وليست وثيقة رسمية لإثبات الهوية</span><span>2026</span></div></div></div><div class="card-face card-back" aria-hidden="true"><div class="digital-family-card digital-card-back"><div class="digital-card-top"><b>مخيم أبو عريبان</b><span class="digital-card-brand">معلومات السكن</span></div><div class="back-grid"><div><small>المحافظة الأصلية</small><b id="cardBackGovernorate">—</b></div><div><small>حالة السكن الأصلي</small><b id="cardBackOriginal">—</b></div><div><small>نوع السكن الحالي</small><b id="cardBackCurrent">—</b></div><div><small>عدد الأفراد</small><b id="cardBackCount">—</b></div></div><div class="digital-card-bottom"><span>غرب النصيرات — المحافظة الوسطى</span><span>2026</span></div></div></div></div></div><div class="card-flip-hint"><button type="button" class="card-flip-btn" id="familyCardFlipBtn" aria-pressed="false"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg><span>اقلب البطاقة</span></button><small>المس البطاقة لقلبها</small></div>
 <div class="actions"><button type="button" class="btn" id="downloadFamilyCard">تنزيل البطاقة صورة PNG</button></div><p class="sub" style="margin:10px 0 0">البطاقة تعريفية داخل البوابة وليست إثبات هوية رسمياً. الصورة تُحفظ على جهازك، وقد تبقى ضمن التنزيلات.</p></section>
 </section>
 <section id="tab-data" class="card">
@@ -1218,17 +1396,28 @@ input::placeholder,textarea::placeholder{color:var(--text-subtle)}
  <div class="aid-history"><div class="aid-heading"><span class="aid-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 12"/></svg></span><div><h3>سجل مساعداتي</h3><p class="sub">جميع عمليات الاستلام المؤكدة لأسرتك، بما فيها المساعدات المتكررة.</p></div></div>
  <div class="aid-summary"><div class="aid-stat"><small>عمليات الاستلام</small><strong id="aidTotal">—</strong></div><div class="aid-stat"><small>أنواع المساعدات</small><strong id="aidTypes">—</strong></div></div>
  <div class="aid-toolbar"><div class="aid-search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="aidSearch" type="search" placeholder="ابحث عن مساعدة أو رقم مرجعي" aria-label="البحث في سجل مساعداتي" autocomplete="off"></div><button id="aidRefresh" type="button" aria-label="تحديث السجل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7.5 7.5 0 0 1 19 7l1 5M4 12l1 5a7.5 7.5 0 0 0 13.5-2"/></svg><span>تحديث</span></button></div><div class="aid-controls"><label>نوع المساعدة<select id="aidTypeFilter" aria-label="نوع المساعدة"><option value="">جميع الأنواع</option></select></label><label>الفترة الزمنية<select id="aidMonthFilter" aria-label="شهر الاستلام"><option value="">جميع الفترات</option></select></label></div><div class="aid-results"><span id="aidResultCount">—</span><button id="aidReset" type="button">إعادة ضبط الفلاتر</button></div>
- <p class="sub" id="aidUpdated"></p><div id="aidList" class="aid-state" role="status" aria-live="polite">افتح هذا القسم لتحميل سجل المساعدات.</div></div>
+ <div class="aid-chips" id="aidTypeChips" role="group" aria-label="تصفية حسب نوع المساعدة" hidden></div><p class="sub" id="aidUpdated"></p><div id="aidList" class="aid-state" role="status" aria-live="polite">افتح هذا القسم لتحميل سجل المساعدات.</div></div>
 </section>
 <section id="tab-request" class="card hidden">
 <h3>إرسال طلب إلى إدارة المخيم</h3><p class="sub">بعد التحقق من بياناتك، يمكنك إرسال استفسار أو شكوى أو طلب مساعدة أو تحديث بيانات الأسرة.</p>
-<form id="requestForm"><div class="fields">
-<div class="field"><label for="requestType">نوع الطلب</label><select id="requestType" required><option value="استفسار">استفسار</option><option value="شكوى">شكوى</option><option value="طلب تحديث بيانات">طلب تحديث بيانات</option><option value="طلب مساعدة">طلب مساعدة</option><option value="طلب آخر">طلب آخر</option></select></div>
-<div class="field"><label for="subject">عنوان الطلب</label><input id="subject" required maxlength="160" placeholder="اكتب عنواناً مختصراً وواضحاً"></div>
-<div class="field full"><label for="message">تفاصيل الطلب</label><textarea id="message" required maxlength="2500" placeholder="اشرح طلبك بوضوح، واذكر المعلومات التي تساعد الإدارة على متابعته"></textarea><small class="sub" id="messageCount">0 / 2500 حرف</small></div>
-<div class="field full hidden" id="changesWrap"><label for="requestedChanges">البيانات المطلوب تصحيحها أو تحديثها</label><textarea id="requestedChanges" maxlength="2000" placeholder="اكتب البيان الحالي والبيان الصحيح المطلوب اعتماده"></textarea></div>
+<form id="requestForm" novalidate>
+<ol class="req-progress" aria-label="خطوات إرسال الطلب"><li data-step="1" class="is-current" aria-current="step"><span class="req-num">1</span><span class="req-name">نوع الطلب</span></li><li data-step="2"><span class="req-num">2</span><span class="req-name">التفاصيل</span></li><li data-step="3"><span class="req-num">3</span><span class="req-name">المرفقات والمراجعة</span></li></ol>
+<div class="req-bar" aria-hidden="true"><span></span></div>
+<p class="req-step-status visually-hidden" id="reqStepStatus" aria-live="polite"></p>
+<div class="req-draft hidden" id="requestDraftNote" role="status"><span><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h10l4 4v12H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><b>تمت استعادة مسودة محفوظة على هذا الجهاز.</b></span><button type="button" id="discardRequestDraft">حذف المسودة</button></div>
+<fieldset class="req-step" data-step="1"><legend class="req-legend">ما نوع طلبك؟</legend>
+<div class="req-type-grid" role="radiogroup" aria-label="نوع الطلب"><button type="button" class="req-type" role="radio" aria-checked="false" data-type="استفسار"><span class="req-type-ico"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 17v.1"/></svg></span><span class="req-type-text"><b>استفسار</b><small>سؤال عن خدمة أو إجراء</small></span><span class="req-type-check" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 12.5 4 4L18 8"/></svg></span></button><button type="button" class="req-type" role="radio" aria-checked="false" data-type="شكوى"><span class="req-type-ico"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4 21 19H3z"/><path d="M12 10v4M12 16.8v.1"/></svg></span><span class="req-type-text"><b>شكوى</b><small>الإبلاغ عن مشكلة أو تقصير</small></span><span class="req-type-check" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 12.5 4 4L18 8"/></svg></span></button><button type="button" class="req-type" role="radio" aria-checked="false" data-type="طلب تحديث بيانات"><span class="req-type-ico"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m9 15 1-3 5.5-5.5 2 2L12 14z"/></svg></span><span class="req-type-text"><b>طلب تحديث بيانات</b><small>تصحيح أو تحديث بيانات الأسرة</small></span><span class="req-type-check" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 12.5 4 4L18 8"/></svg></span></button><button type="button" class="req-type" role="radio" aria-checked="false" data-type="طلب مساعدة"><span class="req-type-ico"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19.5S4 15 4 9.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 8 1.8C20 15 12 19.5 12 19.5z"/></svg></span><span class="req-type-text"><b>طلب مساعدة</b><small>احتياج أو مساعدة للأسرة</small></span><span class="req-type-check" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 12.5 4 4L18 8"/></svg></span></button><button type="button" class="req-type" role="radio" aria-checked="false" data-type="طلب آخر"><span class="req-type-ico"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="6.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="17.5" cy="12" r="1.3"/></svg></span><span class="req-type-text"><b>طلب آخر</b><small>أي موضوع آخر للإدارة</small></span><span class="req-type-check" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 12.5 4 4L18 8"/></svg></span></button></div>
+<div class="field visually-hidden"><label for="requestType">نوع الطلب</label><select id="requestType" required tabindex="-1"><option value="استفسار">استفسار</option><option value="شكوى">شكوى</option><option value="طلب تحديث بيانات">طلب تحديث بيانات</option><option value="طلب مساعدة">طلب مساعدة</option><option value="طلب آخر">طلب آخر</option></select></div>
+</fieldset>
+<fieldset class="req-step hidden" data-step="2"><legend class="req-legend">اكتب تفاصيل طلبك</legend><div class="fields">
+<div class="field full"><label for="subject">عنوان الطلب</label><input id="subject" required maxlength="160" placeholder="اكتب عنواناً مختصراً وواضحاً" aria-describedby="subjectError"><small class="field-error" id="subjectError" aria-live="polite"></small></div>
+<div class="field full"><label for="message">تفاصيل الطلب</label><textarea id="message" required maxlength="2500" placeholder="اشرح طلبك بوضوح، واذكر المعلومات التي تساعد الإدارة على متابعته" aria-describedby="messageError messageCount"></textarea><div class="field-foot"><small class="field-error" id="messageError" aria-live="polite"></small><small class="sub" id="messageCount">0 / 2500 حرف</small></div></div>
+<div class="field full hidden" id="changesWrap"><label for="requestedChanges">البيانات المطلوب تصحيحها أو تحديثها</label><textarea id="requestedChanges" maxlength="2000" placeholder="اكتب البيان الحالي والبيان الصحيح المطلوب اعتماده" aria-describedby="requestedChangesError"></textarea><small class="field-error" id="requestedChangesError" aria-live="polite"></small></div>
+</div></fieldset>
+<fieldset class="req-step hidden" data-step="3"><legend class="req-legend">أرفق ما يلزم وراجع طلبك</legend><div class="fields">
 <div class="field full"><label for="requestFiles">إرفاق صور أو مستندات (اختياري)</label><input id="requestFiles" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple><small class="sub">حتى 3 ملفات، بحد أقصى 512 كيلوبايت للملف الواحد. الأنواع: JPG وPNG وWEBP وPDF وDOC وDOCX.</small><div id="requestFileList" class="request-file-list"></div></div>
-</div><div class="actions"><button class="btn" id="submitBtn">إرسال الطلب</button></div></form>
+</div><div class="req-review" id="requestReview" aria-label="مراجعة الطلب قبل الإرسال"></div></fieldset>
+<div class="actions req-nav"><button type="button" class="btn secondary hidden" id="reqBack">السابق</button><button type="button" class="btn" id="reqNext">التالي</button><button class="btn hidden" id="submitBtn">إرسال الطلب</button></div></form>
 <div id="submitMsg" class="message"></div><div id="ticketResult" class="result"></div>
 </section>
 <section id="tab-notifications" class="card hidden"><div class="section-heading"><div><h3>إشعارات طلباتك</h3><p class="sub" style="margin:3px 0 0">تظهر هنا ردود إدارة المخيم وأي تحديث على طلباتك.</p></div><div class="actions"><button type="button" class="btn secondary" id="markAllNoticesRead">تحديد التحديثات كمقروءة</button><button type="button" class="btn secondary" id="refreshNotifications">تحديث</button></div></div><div class="notification-filters" role="group" aria-label="تصفية الإشعارات"><button type="button" data-notice-filter="all" aria-pressed="true">الكل</button><button type="button" data-notice-filter="requests" aria-pressed="false">الطلبات</button><button type="button" data-notice-filter="notices" aria-pressed="false">التنبيهات</button><button type="button" data-notice-filter="unread" aria-pressed="false">غير المقروءة</button></div><label for="notificationSearch" class="field" style="font-size:12px;font-weight:700">بحث في الطلبات والإشعارات</label><input id="notificationSearch" class="notification-search" type="search" placeholder="ابحث برقم الطلب أو العنوان أو الحالة" autocomplete="off"><div class="request-tracking-tools" id="requestTrackingTools"><label for="requestStatusFilter">حالة الطلب<select id="requestStatusFilter"><option value="all">جميع الحالات</option><option value="pending">قيد المتابعة</option><option value="completed">مكتمل أو مغلق</option></select></label><label for="requestSort">ترتيب الطلبات<select id="requestSort"><option value="updated">الأحدث تحديثاً</option><option value="created">الأحدث إرسالاً</option><option value="oldest">الأقدم إرسالاً</option></select></label></div><p id="requestTrackingSummary" class="request-tracking-summary" role="status" aria-live="polite"></p><div id="notificationList" class="notice-list"><div class="notification-empty">لا توجد إشعارات بعد. ستظهر هنا ردود الإدارة والتحديثات عند توفرها.</div></div></section>
@@ -1534,7 +1723,7 @@ function renderNotifications(){
    const st=statusInfo(x.status);
    const ticket=String(x.ticketNo||'');const expanded=expandedTickets.has(ticket);
    const completed=isCompletedRequest(x.status);
-   return `<article class="request-card" data-notice-unread="${isRequestNotice(x)&&!readNotifications.has(requestNoticeKey(x))}" data-request-state="${completed?'completed':'pending'}"><div class="request-card-head"><b>${esc(x.subject||x.requestType||'طلب')}</b>${statusMarkup(x.status)}</div><p><b>رقم الطلب:</b> ${esc(x.ticketNo)} · <b>النوع:</b> ${esc(x.requestType)}<br><small>تاريخ الإرسال: ${esc(new Date(Number(x.createdAt||Date.now())).toLocaleString('ar'))}</small></p><div class="request-actions"><button type="button" class="btn secondary" data-open-ticket="${esc(x.ticketNo)}" aria-expanded="${expanded}" aria-label="${expanded?'إخفاء':'عرض'} تفاصيل الطلب ${esc(ticket)}">${expanded?'إخفاء التفاصيل':'عرض التفاصيل'}</button></div><div class="request-detail ${expanded?'':'hidden'}"><b>تفاصيل الطلب</b><div>${esc(x.message||'لا توجد تفاصيل مسجلة')}</div>${x.requestedChanges?`<b>البيانات المطلوب تحديثها</b><div>${esc(x.requestedChanges)}</div>`:''}<b>حالة الطلب</b><div>${esc(st.label)}</div><b>رد إدارة المخيم</b><div>${esc(String(x.staffReply||'لم يصدر رد من الإدارة حتى الآن.'))}</div><small>آخر تحديث: ${esc(new Date(Number(x.updatedAt||x.createdAt||Date.now())).toLocaleString('ar'))}</small></div></article>`;
+   return `<article class="request-card" data-notice-unread="${isRequestNotice(x)&&!readNotifications.has(requestNoticeKey(x))}" data-request-state="${completed?'completed':'pending'}"><div class="request-card-head"><b>${esc(x.subject||x.requestType||'طلب')}</b>${statusMarkup(x.status)}</div>${window.requestStepper?requestStepper(x.status):''}<p><b>رقم الطلب:</b> ${esc(x.ticketNo)} · <b>النوع:</b> ${esc(x.requestType)}<br><small>تاريخ الإرسال: ${esc(new Date(Number(x.createdAt||Date.now())).toLocaleString('ar'))}</small></p><div class="request-actions"><button type="button" class="btn secondary" data-open-ticket="${esc(x.ticketNo)}" aria-expanded="${expanded}" aria-label="${expanded?'إخفاء':'عرض'} تفاصيل الطلب ${esc(ticket)}">${expanded?'إخفاء التفاصيل':'عرض التفاصيل'}</button></div><div class="request-detail ${expanded?'':'hidden'}"><b>تفاصيل الطلب</b><div>${esc(x.message||'لا توجد تفاصيل مسجلة')}</div>${x.requestedChanges?`<b>البيانات المطلوب تحديثها</b><div>${esc(x.requestedChanges)}</div>`:''}<b>حالة الطلب</b><div>${esc(st.label)}</div><b>رد إدارة المخيم</b><div>${esc(String(x.staffReply||'لم يصدر رد من الإدارة حتى الآن.'))}</div><small>آخر تحديث: ${esc(new Date(Number(x.updatedAt||x.createdAt||Date.now())).toLocaleString('ar'))}</small></div></article>`;
  }).join('');
  list.innerHTML=(notices+requests)||'<div class="notification-empty">لا توجد طلبات أو إشعارات حتى الآن. ستظهر هنا طلباتك وردود الإدارة.</div>';
  applyNotificationFilters();
@@ -1793,7 +1982,7 @@ $('correctionField').addEventListener('change',()=>{
  $('correctionCurrent').value=idx===''?'':(correctionChoices[Number(idx)]?.current||'');
  $('correctionProposed').value='';$('correctionFeedback').textContent='';
 });
-$('prepareCorrection').addEventListener('click',()=>{
+$('prepareCorrection').addEventListener('click',async()=>{
  if(!verifiedFamily){$('correctionFeedback').textContent='يرجى التحقق من الهوية أولاً.';return;}
  const idx=$('correctionField').value,choice=idx===''?null:correctionChoices[Number(idx)];
  const proposed=$('correctionProposed').value.trim();
@@ -1804,7 +1993,7 @@ $('prepareCorrection').addEventListener('click',()=>{
  if(changes.length>2000){$('correctionFeedback').textContent='النص طويل جداً. يرجى اختصار القيمة المقترحة.';return;}
  const existing=$('subject').value.trim()||'طلب تصحيح بيانات الأسرة';
  if($('requestForm').dataset.correctionPrepared==='yes' && $('requestedChanges').value.trim() && $('requestedChanges').value.trim()!==changes){
-  if(!confirm('يوجد طلب تصحيح مُجهّز سابقاً. هل تريد استبداله بالبيان الجديد؟'))return;
+  if(!(await (window.uiConfirm?uiConfirm('يوجد طلب تصحيح مُجهّز سابقاً. هل تريد استبداله بالبيان الجديد؟',{ok:'استبدال',cancel:'إبقاء الطلب السابق'}):Promise.resolve(confirm('يوجد طلب تصحيح مُجهّز سابقاً. هل تريد استبداله بالبيان الجديد؟')))))return;
  }
  $('requestType').value='طلب تحديث بيانات';$('requestType').dispatchEvent(new Event('change'));
  $('subject').value=existing;
@@ -1955,39 +2144,6 @@ $('sessionBootRetry').addEventListener('click',async()=>{$('sessionBootRetry').s
 loadOfficialAnnouncements();window.addEventListener('online',()=>{loadOfficialAnnouncements();if(document.documentElement.classList.contains('session-checking'))$('sessionBootRetry').click()});window.setInterval(()=>{if(document.visibilityState==='visible'&&navigator.onLine)loadOfficialAnnouncements()},60000);
 restoreSupportSession();
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-
-// Independent AI chat module: no family data is sent automatically.
-(()=>{
- const form=document.getElementById('aiChatForm'),input=document.getElementById('aiChatInput'),log=document.getElementById('aiChatLog'),send=document.getElementById('aiSendBtn'),status=document.getElementById('aiChatStatus');
- if(!form||!input||!log||!send)return;
- let busy=false;let intakeDraft=null;
- function addBubble(text,kind){const el=document.createElement('div');el.className='ai-bubble '+kind;el.textContent=String(text||'');log.appendChild(el);log.scrollTop=log.scrollHeight;}
- form.addEventListener('submit',async event=>{
-  event.preventDefault();const question=input.value.trim();if(busy||!question)return;
-  if(!supportSessionToken||!verifiedFamily){status.textContent='يجب التحقق من هوية الأسرة أولاً.';status.className='ai-status error';return;}
-  if(!navigator.onLine){status.textContent='المساعد يحتاج إلى اتصال بالإنترنت.';status.className='ai-status error';return;}
-  busy=true;send.disabled=true;input.disabled=true;status.className='ai-status';status.textContent='جارٍ إعداد الإجابة…';addBubble(question,'user');input.value='';
-  try{
-   const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),30000);let response;
-   try{response=await fetch(API+'/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Support-Session':supportSessionToken},body:JSON.stringify({message:question,intakeDraft}),cache:'no-store',signal:controller.signal});}finally{clearTimeout(timeout);}
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok||data.ok===false){
-    const serverReason=[data.error,data.message,data.detail,data.reason].find(v=>typeof v==='string'&&v.trim());
-    const safeReason=serverReason?serverReason.trim().slice(0,240):'';
-    const code='HTTP '+response.status;
-    if(response.status===401||response.status===403)throw Error('تعذّر التحقق من جلسة الأسرة ('+code+').'+(safeReason?' التفاصيل: '+safeReason:''));
-    if(response.status===404)throw Error('مسار المساعد غير موجود على الخادم ('+code+'). تأكد من نشر ملف index.js الذي يتضمن /api/ai/chat.'+(safeReason?' التفاصيل: '+safeReason:''));
-    if(response.status===503)throw Error('خدمة المساعد غير متاحة على الخادم ('+code+').'+(safeReason?' السبب: '+safeReason:' افحص إعدادات Workers AI وسجل أخطاء الخادم.'));
-    throw Error('فشل طلب المساعد ('+code+').'+(safeReason?' السبب: '+safeReason:' يرجى مراجعة سجل الخادم.'));
-   }
-   const answer=data.reply??data.answer??data.response??data.message;
-   if(typeof answer!=='string'||!answer.trim())throw Error('لم تصل إجابة صالحة من المساعد.');
-   if(Object.prototype.hasOwnProperty.call(data,'intakeDraft'))intakeDraft=data.intakeDraft;
-   addBubble(answer,'bot');if(data.autoSubmitted&&data.ticketNo){status.textContent='تم تسجيل البلاغ برقم '+data.ticketNo;status.className='ai-status';try{await refreshFamilyNotifications()}catch(e){}}else status.textContent='';
-  }catch(error){const m=error.name==='AbortError'?'انتهت مهلة الانتظار. حاول مجدداً.':error.message;addBubble(m,'bot');status.textContent=m;status.className='ai-status error';}
-  finally{busy=false;send.disabled=false;input.disabled=false;input.focus();}
- });
-})();
 </script>
 <script>
 /* Phase 2 — Motion system. Wraps the existing tab()/unlockPortal() without changing their logic. */
@@ -2131,6 +2287,244 @@ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serv
  });
 
  placeIndicator(true);
+})();
+</script>
+<script>
+/* Phase 3 — Interactive interface. Builds on the existing functions without changing their behaviour. */
+(function(){
+ var root=document.documentElement;
+ function byId(id){return document.getElementById(id)}
+ function motionOK(){return !(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)&&!document.body.classList.contains('reduce-motion')}
+ function safe(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function chain(name,after){var orig=window[name];if(typeof orig!=='function')return;window[name]=function(){var r=orig.apply(this,arguments);try{after.apply(this,arguments)}catch(e){}return r}}
+
+ /* ---------- Non-blocking confirm dialog ---------- */
+ window.uiConfirm=function(message,opts){
+  opts=opts||{};
+  return new Promise(function(resolve){
+   var prev=document.activeElement,wrap=document.createElement('div');
+   wrap.className='ui-dialog';wrap.setAttribute('role','alertdialog');wrap.setAttribute('aria-modal','true');
+   wrap.innerHTML='<div class="ui-dialog-box"><p id="uiDialogMsg"></p><div class="actions"><button type="button" class="btn" data-ok></button><button type="button" class="btn secondary" data-cancel></button></div></div>';
+   wrap.setAttribute('aria-labelledby','uiDialogMsg');
+   wrap.querySelector('p').textContent=message;
+   wrap.querySelector('[data-ok]').textContent=opts.ok||'موافق';
+   wrap.querySelector('[data-cancel]').textContent=opts.cancel||'إلغاء';
+   function close(v){wrap.classList.remove('open');document.removeEventListener('keydown',onKey,true);setTimeout(function(){wrap.remove();if(prev&&prev.focus)prev.focus()},motionOK()?220:0);resolve(v)}
+   function onKey(e){if(e.key==='Escape'){e.preventDefault();close(false)}if(e.key==='Tab'){var f=wrap.querySelectorAll('button'),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}}
+   wrap.addEventListener('click',function(e){if(e.target===wrap)close(false);if(e.target.closest('[data-ok]'))close(true);if(e.target.closest('[data-cancel]'))close(false)});
+   document.addEventListener('keydown',onKey,true);
+   document.body.appendChild(wrap);requestAnimationFrame(function(){wrap.classList.add('open');wrap.querySelector('[data-cancel]').focus()});
+  });
+ };
+
+ /* ---------- Request status track (used inside each request card) ---------- */
+ window.requestStepper=function(status){
+  var info=typeof statusInfo==='function'?statusInfo(status):{cls:'follow'};
+  var steps=['تم الإرسال','قيد المتابعة','تم الرد','مكتمل'],cur=1,cls='',last='مكتمل';
+  if(info.cls==='replied')cur=2;
+  else if(info.cls==='done'){cur=3;cls=' is-final'}
+  else if(info.cls==='rejected'){cur=3;last='مرفوض';cls=' is-final is-rejected'}
+  steps[3]=last;
+  return '<ol class="req-track'+cls+'" aria-label="مراحل الطلب: '+safe(steps[cur])+'">'+steps.map(function(s,i){
+   return '<li class="'+(i<cur?'done':i===cur?'current':'')+'"'+(i===cur?' aria-current="step"':'')+'><span class="dot"></span>'+safe(s)+'</li>'}).join('')+'</ol>';
+ };
+ /* Unread badge pops when the number grows */
+ var lastBadge=0;
+ chain('renderNotifications',function(){
+  var b=byId('navBellCount');if(!b)return;var n=+b.textContent||0;
+  if(n>lastBadge&&motionOK()){b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop')}
+  lastBadge=n;
+ });
+
+ /* ---------- Request form: three steps, validation and local draft ---------- */
+ var form=byId('requestForm');
+ if(form){
+  var step=1,MAX=3,DRAFT_KEY='abuOreibanRequestDraft',DRAFT_TTL=7*864e5;
+  var steps=form.querySelectorAll('.req-step'),marks=form.querySelectorAll('.req-progress li');
+  var back=byId('reqBack'),next=byId('reqNext'),submit=byId('submitBtn'),typeSel=byId('requestType');
+  var tiles=form.querySelectorAll('.req-type');
+  var NAMES=['نوع الطلب','التفاصيل','المرفقات والمراجعة'];
+
+  function syncTiles(){tiles.forEach(function(t){var on=t.dataset.type===typeSel.value;t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1})}
+  function setStep(n,focus){
+   n=Math.max(1,Math.min(MAX,n));var dir=n>step?'req-step-in':'req-step-back';var changed=n!==step;step=n;
+   steps.forEach(function(s){var on=+s.dataset.step===n;s.classList.toggle('hidden',!on);s.classList.remove('req-step-in','req-step-back');if(on&&changed&&motionOK()){void s.offsetWidth;s.classList.add(dir)}});
+   marks.forEach(function(m){var k=+m.dataset.step;m.classList.toggle('is-current',k===n);m.classList.toggle('is-done',k<n);if(k===n)m.setAttribute('aria-current','step');else m.removeAttribute('aria-current')});
+   form.style.setProperty('--req-progress',(n/MAX*100)+'%');
+   back.classList.toggle('hidden',n===1);next.classList.toggle('hidden',n===MAX);submit.classList.toggle('hidden',n!==MAX);
+   byId('reqStepStatus').textContent='الخطوة '+n+' من '+MAX+': '+NAMES[n-1];
+   if(n===MAX)renderReview();
+   if(focus){var cur=form.querySelector('.req-step[data-step="'+n+'"]');var f=n===1?form.querySelector('.req-type[aria-checked="true"]')||tiles[0]:cur.querySelector('input,textarea');if(f)f.focus({preventScroll:true});
+    var top=form.getBoundingClientRect().top;if(top<0)window.scrollTo({top:window.scrollY+top-90,behavior:motionOK()?'smooth':'auto'})}
+  }
+  var RULES={
+   subject:function(v){return !v?'اكتب عنواناً مختصراً للطلب.':v.length<3?'العنوان قصير جداً.':''},
+   message:function(v){return !v?'اكتب تفاصيل الطلب حتى تتمكن الإدارة من متابعته.':''},
+   requestedChanges:function(v){return typeSel.value==='طلب تحديث بيانات'&&!v?'اكتب البيان الحالي والبيان الصحيح المطلوب.':''}
+  };
+  function check(id,show){
+   var el=byId(id),field=el.closest('.field'),err=RULES[id](el.value.trim()),box=byId(id+'Error');
+   if(show){box.textContent=err;field.classList.toggle('is-invalid',!!err);field.classList.toggle('is-valid',!err&&!!el.value.trim());el.setAttribute('aria-invalid',String(!!err))}
+   return !err;
+  }
+  function validateStep(n){
+   if(n===1)return !!typeSel.value;
+   if(n===2){var ids=['subject','message','requestedChanges'],firstBad=null;
+    ids.forEach(function(id){if(!check(id,true)&&!firstBad)firstBad=id});
+    if(firstBad){var f=byId(firstBad).closest('.field');f.classList.remove('shake');void f.offsetWidth;if(motionOK())f.classList.add('shake');byId(firstBad).focus();return false}
+    return true}
+   return true;
+  }
+  ['subject','message','requestedChanges'].forEach(function(id){
+   var el=byId(id),touched=false;
+   el.addEventListener('blur',function(){if(el.value.trim()){touched=true;check(id,true)}});
+   el.addEventListener('input',function(){if(touched||el.closest('.field').classList.contains('is-invalid'))check(id,true);saveDraftSoon()});
+  });
+  function renderReview(){
+   var files=byId('requestFiles'),fileCount=(typeof selectedRequestFiles!=='undefined'&&selectedRequestFiles?selectedRequestFiles.length:(files&&files.files?files.files.length:0));
+   var msg=byId('message').value.trim(),chg=byId('requestedChanges').value.trim();
+   var rows=[['نوع الطلب',typeSel.value],['العنوان',byId('subject').value.trim()],['التفاصيل',msg.length>220?msg.slice(0,220)+'…':msg]];
+   if(typeSel.value==='طلب تحديث بيانات'&&chg)rows.push(['البيانات المطلوب تحديثها',chg]);
+   rows.push(['المرفقات',fileCount?fileCount+' ملف':'لا توجد مرفقات']);
+   byId('requestReview').innerHTML='<h4>راجع طلبك قبل الإرسال</h4><dl>'+rows.map(function(r){return '<div><dt>'+safe(r[0])+'</dt><dd>'+safe(r[1]||'—')+'</dd></div>'}).join('')+'</dl><button type="button" class="req-edit" data-req-goto="2">تعديل التفاصيل</button>';
+  }
+  form.addEventListener('click',function(e){var g=e.target.closest('[data-req-goto]');if(g)setStep(+g.dataset.reqGoto,true)});
+  var fileInput=byId('requestFiles');if(fileInput)fileInput.addEventListener('change',function(){setTimeout(function(){if(step===MAX)renderReview()},0)});
+  var fileList=byId('requestFileList');if(fileList&&window.MutationObserver)new MutationObserver(function(){if(step===MAX)renderReview()}).observe(fileList,{childList:true});
+
+  tiles.forEach(function(t,i){
+   t.addEventListener('click',function(){typeSel.value=t.dataset.type;typeSel.dispatchEvent(new Event('change'));syncTiles();saveDraftSoon();setTimeout(function(){setStep(2,true)},motionOK()?220:0)});
+   t.addEventListener('keydown',function(e){var k=e.key,d=k==='ArrowDown'||k==='ArrowLeft'?1:k==='ArrowUp'||k==='ArrowRight'?-1:0;if(!d)return;e.preventDefault();var n=tiles[(i+d+tiles.length)%tiles.length];typeSel.value=n.dataset.type;typeSel.dispatchEvent(new Event('change'));syncTiles();n.focus()});
+  });
+  typeSel.addEventListener('change',function(){syncTiles();if(byId('requestedChanges').closest('.field').classList.contains('is-invalid'))check('requestedChanges',true)});
+  next.addEventListener('click',function(){if(validateStep(step))setStep(step+1,true)});
+  back.addEventListener('click',function(){setStep(step-1,true)});
+  /* Runs before the original submit handler: never let an incomplete form through, and Enter moves forward. */
+  document.addEventListener('submit',function(e){
+   if(e.target!==form)return;
+   if(step<MAX){e.preventDefault();e.stopImmediatePropagation();if(validateStep(step))setStep(step+1,true);return}
+   if(!validateStep(2)){e.preventDefault();e.stopImmediatePropagation();setStep(2,true)}
+  },true);
+  form.addEventListener('reset',function(){
+   clearDraft();
+   setTimeout(function(){['subject','message','requestedChanges'].forEach(function(id){var f=byId(id).closest('.field');f.classList.remove('is-invalid','is-valid');byId(id+'Error').textContent='';byId(id).removeAttribute('aria-invalid')});syncTiles();setStep(1,false)},0);
+  });
+
+  /* Draft: kept on this device only, tied to the verified family, cleared on send/logout, expires after 7 days. */
+  var draftTimer=0;
+  function familyKey(){try{return String((verifiedFamily&&(verifiedFamily.familyId||verifiedFamily.fields&&verifiedFamily.fields['رقم هوية الأسرة']))||'')}catch(e){return ''}}
+  function saveDraftSoon(){clearTimeout(draftTimer);draftTimer=setTimeout(saveDraft,500)}
+  function saveDraft(){
+   var fk=familyKey();if(!fk)return;
+   var d={f:fk,t:Date.now(),type:typeSel.value,subject:byId('subject').value,message:byId('message').value,changes:byId('requestedChanges').value};
+   try{if(!d.subject.trim()&&!d.message.trim()&&!d.changes.trim())localStorage.removeItem(DRAFT_KEY);else localStorage.setItem(DRAFT_KEY,JSON.stringify(d))}catch(e){}
+  }
+  function clearDraft(){clearTimeout(draftTimer);try{localStorage.removeItem(DRAFT_KEY)}catch(e){}byId('requestDraftNote').classList.add('hidden')}
+  function restoreDraft(){
+   var d;try{d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null')}catch(e){d=null}
+   if(!d)return;
+   if(d.f!==familyKey()||Date.now()-d.t>DRAFT_TTL){clearDraft();return}
+   if(byId('subject').value.trim()||byId('message').value.trim())return;
+   if(d.type)typeSel.value=d.type;typeSel.dispatchEvent(new Event('change'));
+   byId('subject').value=d.subject||'';byId('message').value=d.message||'';byId('requestedChanges').value=d.changes||'';
+   byId('message').dispatchEvent(new Event('input'));
+   syncTiles();byId('requestDraftNote').classList.remove('hidden');
+  }
+  byId('discardRequestDraft').addEventListener('click',function(){clearDraft();form.reset();toast&&toast('تم حذف المسودة','ok')});
+  var logout=byId('logoutBtn');if(logout)logout.addEventListener('click',clearDraft,true);
+
+  chain('unlockPortal',function(){setTimeout(restoreDraft,0)});
+  chain('tab',function(name){
+   if(name!=='request')return;
+   if(form.dataset.correctionPrepared==='yes'&&step===1){syncTiles();setStep(2,false)}
+  });
+  syncTiles();setStep(1,false);
+ }
+
+ /* ---------- Family card: tilt, glare and flip ---------- */
+ var flip=byId('familyCardFlip'),flipBtn=byId('familyCardFlipBtn');
+ if(flip){
+  var inner=flip.querySelector('.card-flip-inner');
+  function setFlipped(on){
+   flip.classList.toggle('is-flipped',on);flipBtn.setAttribute('aria-pressed',String(on));
+   flip.querySelector('.card-front').setAttribute('aria-hidden',String(on));flip.querySelector('.card-back').setAttribute('aria-hidden',String(!on));
+   flipBtn.querySelector('span').textContent=on?'عرض الوجه الأمامي':'اقلب البطاقة';
+  }
+  flip.addEventListener('click',function(){setFlipped(!flip.classList.contains('is-flipped'))});
+  flipBtn.addEventListener('click',function(){setFlipped(!flip.classList.contains('is-flipped'))});
+  flip.addEventListener('pointermove',function(e){
+   if(e.pointerType==='touch'||!motionOK())return;
+   var r=flip.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+   flip.classList.add('is-tilting');
+   flip.style.setProperty('--tilt-x',((0.5-y)*10).toFixed(2)+'deg');flip.style.setProperty('--tilt-y',((x-0.5)*12).toFixed(2)+'deg');
+   flip.style.setProperty('--glare-x',(x*100).toFixed(1)+'%');flip.style.setProperty('--glare-y',(y*100).toFixed(1)+'%');flip.style.setProperty('--glare','1');
+  });
+  flip.addEventListener('pointerleave',function(){flip.classList.remove('is-tilting');['--tilt-x','--tilt-y','--glare'].forEach(function(p){flip.style.removeProperty(p)})});
+  function fillBack(){
+   var f=window.verifiedFamily||(typeof verifiedFamily!=='undefined'?verifiedFamily:null);if(!f)return;
+   var fields=f.fields||{},fv=typeof firstValue==='function'?firstValue:function(o,k){return o&&o[k[0]]||''};
+   byId('cardBackGovernorate').textContent=fv(fields,['المحافظة الأصلية'])||'—';
+   byId('cardBackOriginal').textContent=fv(fields,['حالة السكن الأصلي','حالة المسكن الأصلي','حالة السكن الأصلية'])||'—';
+   byId('cardBackCurrent').textContent=fv(fields,['نوع السكن الحالي'])||'—';
+   byId('cardBackCount').textContent=byId('digitalFamilyCount').textContent||'—';
+  }
+  chain('renderFamily',function(){setTimeout(fillBack,0)});
+  /* PNG download always uses the front face */
+  chain('logout',function(){setFlipped(false)});
+ }
+
+ /* ---------- Home: latest aid summary (loaded once, quietly, after the portal opens) ---------- */
+ function updateAidSummary(){
+  var t=byId('homeLatestAidText');if(!t)return;
+  var recs=typeof aidRecords!=='undefined'?aidRecords:[],loaded=typeof aidLoaded!=='undefined'&&aidLoaded;
+  if(!loaded){t.textContent='افتح السجل لعرض آخر مساعدة مستلمة.';return}
+  if(!recs.length){t.textContent='لا توجد عمليات استلام مسجلة لأسرتك حتى الآن.';return}
+  var latest=recs.slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})[0];
+  var date=typeof aidDateLabel==='function'?aidDateLabel(latest.date):latest.date;
+  var qty=latest.quantity==null?'':' — '+latest.quantity+' '+(latest.unit||'');
+  t.textContent=(latest.type||'مساعدة')+qty+' · '+date;
+ }
+ chain('aidRender',updateAidSummary);
+ chain('unlockPortal',function(){
+  updateAidSummary();
+  var go=function(){if(typeof aidLoaded!=='undefined'&&!aidLoaded&&navigator.onLine&&typeof aidLoad==='function')aidLoad().then(updateAidSummary,updateAidSummary)};
+  (window.requestIdleCallback||function(f){setTimeout(f,1500)})(go,{timeout:4000});
+ });
+
+ /* ---------- Aid type chips (mirror the type <select>) ---------- */
+ var typeFilter=byId('aidTypeFilter'),chips=byId('aidTypeChips');
+ if(typeFilter&&chips){
+  function buildChips(){
+   var opts=[].slice.call(typeFilter.options);
+   chips.hidden=opts.length<3;
+   chips.innerHTML=opts.map(function(o){return '<button type="button" data-v="'+safe(o.value)+'" aria-pressed="'+(o.value===typeFilter.value)+'">'+safe(o.value?o.textContent:'الكل')+'</button>'}).join('');
+  }
+  chips.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;typeFilter.value=b.dataset.v;typeFilter.dispatchEvent(new Event('change'));});
+  typeFilter.addEventListener('change',function(){chips.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===typeFilter.value))})});
+  if(window.MutationObserver)new MutationObserver(buildChips).observe(typeFilter,{childList:true});
+ }
+
+ /* ---------- Pull to refresh (notifications tab, touch screens) ---------- */
+ var panel=byId('tab-notifications'),refresh=byId('refreshNotifications');
+ if(panel&&refresh&&'ontouchstart' in window){
+  var ptr=document.createElement('div');ptr.className='ptr';ptr.setAttribute('aria-hidden','true');
+  ptr.innerHTML='<svg class="pi" viewBox="0 0 24 24" focusable="false"><path d="M12 4v13"/><path d="m6.5 11.5 5.5 5.5 5.5-5.5"/></svg><span>اسحب للتحديث</span>';
+  panel.insertBefore(ptr,panel.firstChild);
+  var y0=null,dist=0,busy=false,TH=70;
+  panel.addEventListener('touchstart',function(e){if(busy||window.scrollY>panel.offsetTop-10||panel.classList.contains('hidden'))return y0=null;y0=e.touches[0].clientY;dist=0},{passive:true});
+  panel.addEventListener('touchmove',function(e){
+   if(y0===null)return;dist=e.touches[0].clientY-y0;if(dist<=0){ptr.style.height='0';return}
+   var h=Math.min(60,dist*0.5);ptr.style.transition='none';ptr.style.height=h+'px';
+   var ready=dist>TH;ptr.classList.toggle('ready',ready);ptr.querySelector('span').textContent=ready?'أفلت للتحديث':'اسحب للتحديث';
+  },{passive:true});
+  panel.addEventListener('touchend',function(){
+   if(y0===null)return;y0=null;ptr.style.transition='';
+   if(dist>TH&&!refresh.disabled){busy=true;ptr.classList.remove('ready');ptr.classList.add('loading');ptr.style.height='44px';ptr.querySelector('span').textContent='جارٍ التحديث…';
+    refresh.click();var done=function(){busy=false;ptr.classList.remove('loading');ptr.style.height='0'};
+    var wait=setInterval(function(){if(!refresh.disabled){clearInterval(wait);setTimeout(done,250)}},150);setTimeout(function(){clearInterval(wait);done()},12000);
+   }else ptr.style.height='0';
+  });
+ }
 })();
 </script>
 <script>
