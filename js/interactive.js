@@ -79,7 +79,7 @@
    if(n===1)return !!typeSel.value;
    if(n===2){var ids=['subject','message','requestedChanges'],firstBad=null;
     ids.forEach(function(id){if(!check(id,true)&&!firstBad)firstBad=id});
-    if(firstBad){var f=byId(firstBad).closest('.field');f.classList.remove('shake');void f.offsetWidth;if(motionOK())f.classList.add('shake');byId(firstBad).focus();return false}
+    if(firstBad){byId(firstBad).focus();return false}
     return true}
    return true;
   }

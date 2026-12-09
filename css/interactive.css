@@ -16,8 +16,7 @@
 .req-bar{height:4px;border-radius:var(--r-pill);background:var(--surface-3);overflow:hidden;margin-bottom:16px}
 .req-bar span{display:block;height:100%;width:var(--req-progress,33%);margin-inline-start:0;background:linear-gradient(90deg,#168b86,#176b87);border-radius:inherit;transition:width .45s var(--ease-out)}
 .req-step{border:0;margin:0;padding:0;min-width:0}
-.req-step.req-step-in{animation:tabInFwd .32s var(--ease-out) both}
-.req-step.req-step-back{animation:tabInBack .32s var(--ease-out) both}
+.req-step.req-step-in,.req-step.req-step-back{animation:tabFade .22s ease-out both}
 .req-legend{padding:0;margin:0 0 12px;font-size:var(--fs-lg);font-weight:800;color:var(--text-strong)}
 .req-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .req-type{position:relative;display:flex;align-items:center;gap:11px;min-width:0;padding:14px 12px;text-align:start;border:1.5px solid var(--border);border-radius:var(--r-lg);background:var(--surface);color:var(--text);font:inherit;cursor:pointer;
@@ -39,8 +38,6 @@
 .field-error:empty{display:none}
 .field.is-invalid input,.field.is-invalid textarea{border-color:var(--danger)!important;box-shadow:0 0 0 3px #b4231818!important}
 .field.is-valid input,.field.is-valid textarea{border-color:#2f9a6a!important}
-@keyframes fieldShake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
-.field.shake{animation:fieldShake .38s ease}
 .req-draft{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:14px;border:1px solid #f1dfad;border-radius:var(--r-md);background:var(--warning-soft);color:var(--warning);font-size:var(--fs-xs)}
 .req-draft span{display:flex;align-items:center;gap:8px}.req-draft .pi{width:18px;height:18px}
 .req-draft button{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:4px}
@@ -131,6 +128,6 @@ html[data-theme="dark"] [data-notice-unread="true"]{border-color:#2c6d6a!importa
 
 @media(prefers-reduced-motion:reduce){
   .card-flip-inner,.req-bar span,.req-num,.req-type,.req-type-check,.ui-dialog,.ui-dialog-box{transition:none!important}
-  .req-step,.field.shake,.req-track li.current .dot,.notification-count.pop{animation:none!important}
+  .req-step,.req-track li.current .dot,.notification-count.pop{animation:none!important}
 }
 body.reduce-motion .card-flip-inner{transition:none!important}

@@ -45,16 +45,13 @@
    originalTab(name);
    placeIndicator(prev===null);
    var panel=byId('tab-'+name);
-   if(!panel||prev===name||entering||!motionOK()){scan();return}
-   var dir=TABS.indexOf(name)>TABS.indexOf(prev)?'tab-in-fwd':'tab-in-back';
-   panel.classList.remove('tab-enter','tab-in-fwd','tab-in-back');
-   Array.prototype.forEach.call(panel.children,function(c,i){c.style.setProperty('--i',Math.min(i,6))});
-   void panel.offsetWidth;panel.classList.add(dir);
-   setTimeout(function(){panel.classList.remove(dir)},900);
+   if(!panel||prev===name||entering||!motionOK())return;
+   panel.classList.remove('tab-enter','tab-fade');
+   void panel.offsetWidth;panel.classList.add('tab-fade');
+   setTimeout(function(){panel.classList.remove('tab-fade')},400);
    /* Bring the new panel into view when the user switched from far down the page (bottom bar on mobile). */
    var top=panel.getBoundingClientRect().top;
-   if(top<0)window.scrollTo({top:window.scrollY+top-12,behavior:'smooth'});
-   scan();
+   if(top<0)window.scrollTo({top:window.scrollY+top-12,behavior:'auto'});
   };
  }
 
@@ -70,45 +67,9 @@
    var home=byId('tab-home');
    if(home)Array.prototype.forEach.call(home.children,function(c,i){c.style.setProperty('--i',Math.min(i,6))});
    root.classList.remove('portal-enter');void root.offsetWidth;root.classList.add('portal-enter');
-   setTimeout(function(){root.classList.remove('portal-enter');scan()},1500);
+   setTimeout(function(){root.classList.remove('portal-enter')},1500);
   };
  }
-
- /* ---------- Scroll reveal ---------- */
- var REVEAL='.card,.home-stat,.home-shortcut,.member-card,.announcement-item,.notice-item,.health-person,.service-guide-item,.status-panel,.aid-entry,.request-card';
- var seen=typeof WeakSet==='function'?new WeakSet():null,io=null,batch=0;
- if('IntersectionObserver' in window&&seen){
-  io=new IntersectionObserver(function(entries){
-   var n=0;
-   entries.forEach(function(e){
-    var el=e.target;
-    if(!e.isIntersecting){
-     /* Jumped past it (fast scroll / anchor): show it at once, without animation. */
-     if(e.boundingClientRect.bottom<0&&el.getClientRects().length){io.unobserve(el);el.classList.remove('reveal-pending')}
-     return;
-    }
-    io.unobserve(el);
-    el.style.setProperty('--rd',Math.min(n++*70,350)+'ms');
-    el.classList.remove('reveal-pending');el.classList.add('reveal-in');
-    setTimeout(function(){el.classList.remove('reveal-in');el.style.removeProperty('--rd')},1100);
-   });
-  },{rootMargin:'0px 0px -6% 0px',threshold:0.08});
- }
- function scan(){
-  if(!io||!motionOK()||root.classList.contains('session-checking'))return;
-  var vh=window.innerHeight;
-  document.querySelectorAll(REVEAL).forEach(function(el){
-   if(seen.has(el))return;
-   if(!el.getClientRects().length)return;          /* hidden tab: register when it is shown */
-   seen.add(el);
-   if(el.getBoundingClientRect().top<vh*0.94)return; /* already on screen: no reveal */
-   el.classList.add('reveal-pending');io.observe(el);
-  });
- }
- var scanQueued=false;
- function queueScan(){if(scanQueued)return;scanQueued=true;requestAnimationFrame(function(){scanQueued=false;scan()})}
- var main=byId('portalMain');
- if(main&&window.MutationObserver)new MutationObserver(queueScan).observe(main,{childList:true,subtree:true});
 
  /* ---------- Animated counters + pending shimmer ---------- */
  var COUNTERS=['homeFamilyCount','homeRequestCount','homePendingCount','homeUnreadCount','aidTotal','aidTypes'];

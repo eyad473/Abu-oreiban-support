@@ -1,6 +1,6 @@
 /* ============================================================
    Phase 2 — Motion system: tab transitions, mobile bottom bar,
-   scroll reveal, skeletons, portal entrance, counters.
+   skeletons, portal entrance, counters.
    Everything here is disabled by prefers-reduced-motion and by
    the in-portal «تقليل الحركة» button (body.reduce-motion).
    ============================================================ */
@@ -49,18 +49,13 @@ html[data-theme="dark"] .nav-indicator{background:linear-gradient(135deg,#1c4a66
   #portalToast{bottom:calc(var(--bottom-bar-h) + 22px + env(safe-area-inset-bottom))}
 }
 
-/* ---------- Tab transitions (direction-aware, RTL) ---------- */
-@keyframes tabInFwd{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
-@keyframes tabInBack{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
-@keyframes riseInSoft{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.tab-in-fwd{animation:tabInFwd .34s var(--ease-out) both!important}
-.tab-in-back{animation:tabInBack .34s var(--ease-out) both!important}
-.tab-in-fwd>*,.tab-in-back>*{animation:riseInSoft .42s var(--ease-out) both;animation-delay:calc(var(--i,0) * 55ms + 60ms)}
-
-/* ---------- Scroll reveal ---------- */
-@keyframes revealIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
-.reveal-pending.reveal-pending{opacity:0;animation:none!important}
-.reveal-in.reveal-in{animation:revealIn .55s var(--ease-out) both!important;animation-delay:var(--rd,0ms)!important}
+/* ---------- Tab transitions: calm cross-fade, no sideways movement ---------- */
+@keyframes tabFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes riseInSoft{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.tab-fade{animation:tabFade .22s ease-out both!important}
+/* Never let an animation widen the page (it shifted the whole page sideways on some phones). */
+html,body{overflow-x:hidden}
+@supports (overflow:clip){html,body{overflow-x:clip}}
 
 /* ---------- Skeleton loaders ---------- */
 @keyframes skShimmer{from{background-position:150% 0}to{background-position:-50% 0}}
@@ -107,9 +102,8 @@ html[data-theme="dark"] .nav-indicator{background:linear-gradient(135deg,#1c4a66
 /* ---------- Motion off ---------- */
 @media(prefers-reduced-motion:reduce){
   .nav-indicator,.nav-ico{transition:none!important}
-  .tab-in-fwd,.tab-in-back,.tab-in-fwd>*,.tab-in-back>*,.reveal-in,.portal-enter *,.gate-brand,.gate-card,.verify-overlay.show *{animation:none!important}
+  .tab-fade,.portal-enter *,.gate-brand,.gate-card,.verify-overlay.show *{animation:none!important}
   .verify-check .pi path{stroke-dashoffset:0}
   .sk,.is-pending-count{animation:none!important}
 }
 body.reduce-motion .verify-check .pi path{stroke-dashoffset:0}
-body.reduce-motion .reveal-pending{opacity:1!important}
