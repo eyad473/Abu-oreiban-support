@@ -360,6 +360,7 @@ html[data-theme="dark"] .nav button .notification-count{box-shadow:0 0 0 2px var
 html[data-theme="dark"] .nav-indicator{background:#168b861f!important;box-shadow:none!important}
 html[data-theme="dark"][data-theme="dark"] .nav-indicator{background:#3fb3ad2e!important}
 html[data-theme="dark"] .nav.has-indicator button.active{color:var(--brand-600)!important}}
+html[data-theme="dark"] .page-bar{background:linear-gradient(270deg,#6e5d3c,#168b86 60%,#176b87)}
 html[data-theme="dark"] .sk{background:linear-gradient(90deg,var(--surface-3) 25%,var(--surface) 45%,var(--surface-3) 65%)}
 html[data-theme="dark"] .sk-item{border:1px solid var(--border);background:var(--surface)}
 html[data-theme="dark"] .aid-state.is-loading{border:0;background:transparent}

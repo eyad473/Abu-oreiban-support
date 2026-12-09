@@ -209,7 +209,7 @@ test('reduced motion: no tab animation is applied', async () => {
   const { context, page } = await open({ reducedMotion: 'reduce' });
   await page.click('.nav [data-tab="data"]');
   await page.waitForTimeout(200);
-  assert.equal(await page.locator('.tab-fade').count(), 0);
+  assert.equal(await page.locator('.page-enter').count(), 0);
   await context.close();
 });
 
@@ -227,6 +227,28 @@ test('switching tabs never widens or shifts the page sideways', async () => {
       if (wait === 300) assert.equal(s.hidden, 0, `all content visible on ${name}`);
     }
   }
+  await context.close();
+});
+
+test('one page transition per tab switch: no repeated flashes and no visible scrolling', async () => {
+  const { context, page } = await open();
+  await page.click('.nav [data-tab="aid"]');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+  await page.waitForTimeout(100);
+  const before = await page.evaluate(() => window.scrollY);
+  assert.ok(before > 200, 'the page was scrolled down first');
+  await page.click('.nav [data-tab="home"]');
+  const s = await page.evaluate(() => {
+    const panel = document.getElementById('tab-home');
+    const running = [...panel.querySelectorAll('*')].filter(e => e.getClientRects().length &&
+      !e.closest('[aria-hidden="true"]') && getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).animationName !== '');
+    return { y: window.scrollY, top: panel.getBoundingClientRect().top, panelAnim: getComputedStyle(panel).animationName,
+      children: running.map(e => e.className + ':' + getComputedStyle(e).animationName) };
+  });
+  assert.equal(s.panelAnim, 'pageEnter', 'the page itself runs the single transition');
+  assert.deepEqual(s.children.filter(c => !/sk|spin|pulse|track/i.test(c)), [], 'no nested entrance animations restart');
+  assert.ok(s.top >= 0 && s.top < 40, `the new page starts at the top immediately (top=${s.top})`);
   await context.close();
 });
 

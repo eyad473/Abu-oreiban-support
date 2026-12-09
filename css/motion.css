@@ -49,10 +49,20 @@ html[data-theme="dark"] .nav-indicator{background:linear-gradient(135deg,#1c4a66
   #portalToast{bottom:calc(var(--bottom-bar-h) + 22px + env(safe-area-inset-bottom))}
 }
 
-/* ---------- Tab transitions: calm cross-fade, no sideways movement ---------- */
-@keyframes tabFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ---------- Page transitions (one controlled transition for every tab) ---------- */
+@keyframes pageEnter{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @keyframes riseInSoft{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.tab-fade{animation:tabFade .22s ease-out both!important}
+@keyframes pageBar{0%{transform:scaleX(0);opacity:1}65%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes navPop{0%{transform:scale(.86)}55%{transform:scale(1.1)}100%{transform:scale(1)}}
+/* Older automatic entrance animations restarted every time a tab became visible and, stacked
+   together, made the page blink twice. They are switched off inside the portal; .page-enter replaces them. */
+#portalMain .card,#portalMain .home-dashboard,#portalMain .home-stat,#portalMain .home-shortcut,
+#portalMain .tab-enter,#portalMain .message.show,#portalMain .result.show{animation:none!important}
+#portalMain .page-enter{animation:pageEnter .38s cubic-bezier(.16,1,.3,1) both!important}
+.page-bar{position:fixed;top:0;left:0;right:0;z-index:1000;height:3px;pointer-events:none;opacity:0;transform-origin:right center;
+  background:linear-gradient(270deg,#c9a86a,#168b86 60%,#176b87)}
+.page-bar.run{animation:pageBar .55s cubic-bezier(.16,1,.3,1) forwards}
+.nav button.nav-pop .nav-ico{animation:navPop .34s cubic-bezier(.34,1.4,.5,1)}
 /* Never let an animation widen the page (it shifted the whole page sideways on some phones). */
 html,body{overflow-x:hidden}
 @supports (overflow:clip){html,body{overflow-x:clip}}
@@ -77,9 +87,9 @@ html,body{overflow-x:hidden}
 @keyframes enterUpBar{from{transform:translateY(110%)}to{transform:none}}
 .portal-enter #portalHeader .brand,.portal-enter #portalHeader .hero-copy{animation:enterDown .55s var(--ease-out) both}
 .portal-enter #portalHeader .hero-copy{animation-delay:.08s}
-.portal-enter #portalWelcome{animation:riseInSoft .55s var(--ease-out) .14s both}
+.portal-enter #portalWelcome{animation:riseInSoft .55s var(--ease-out) .14s both!important}
 .portal-enter .phase3-tools{animation:riseInSoft .5s var(--ease-out) .2s both}
-.portal-enter #tab-home>*{animation:riseInSoft .55s var(--ease-out) both;animation-delay:calc(var(--i,0) * 80ms + 260ms)}
+.portal-enter #tab-home>*{animation:riseInSoft .55s var(--ease-out) both!important;animation-delay:calc(var(--i,0) * 80ms + 260ms)!important}
 @media(min-width:701px){.portal-enter .nav{animation:riseInSoft .5s var(--ease-out) .22s both}}
 @media(max-width:700px){.portal-enter .nav{animation:enterUpBar .6s var(--ease-out) .3s both}}
 
@@ -102,7 +112,7 @@ html,body{overflow-x:hidden}
 /* ---------- Motion off ---------- */
 @media(prefers-reduced-motion:reduce){
   .nav-indicator,.nav-ico{transition:none!important}
-  .tab-fade,.portal-enter *,.gate-brand,.gate-card,.verify-overlay.show *{animation:none!important}
+  #portalMain .page-enter,.page-bar.run,.nav button.nav-pop .nav-ico,.portal-enter *,.gate-brand,.gate-card,.verify-overlay.show *{animation:none!important}
   .verify-check .pi path{stroke-dashoffset:0}
   .sk,.is-pending-count{animation:none!important}
 }
