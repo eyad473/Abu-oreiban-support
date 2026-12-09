@@ -36,6 +36,7 @@
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){placeIndicator(true)});
 
  /* ---------- Tab transitions ---------- */
+ var bar=document.createElement('div');bar.className='page-bar';bar.setAttribute('aria-hidden','true');document.body.appendChild(bar);
  var entering=false;
  function currentTab(){var b=document.querySelector('.nav button.active');return b?b.dataset.tab:null}
  if(typeof window.tab==='function'){
@@ -46,12 +47,15 @@
    placeIndicator(prev===null);
    var panel=byId('tab-'+name);
    if(!panel||prev===name||entering||!motionOK())return;
-   panel.classList.remove('tab-enter','tab-fade');
-   void panel.offsetWidth;panel.classList.add('tab-fade');
-   setTimeout(function(){panel.classList.remove('tab-fade')},400);
-   /* Bring the new panel into view when the user switched from far down the page (bottom bar on mobile). */
+   /* Show the new page from its beginning at once: no visible scrolling (the page sets smooth scrolling). */
    var top=panel.getBoundingClientRect().top;
-   if(top<0)window.scrollTo({top:window.scrollY+top-12,behavior:'auto'});
+   if(top<0){root.style.scrollBehavior='auto';window.scrollTo(0,window.scrollY+top-12);requestAnimationFrame(function(){root.style.scrollBehavior=''})}
+   panel.classList.remove('tab-enter','page-enter');
+   void panel.offsetWidth;panel.classList.add('page-enter');
+   clearTimeout(panel._pageTimer);panel._pageTimer=setTimeout(function(){panel.classList.remove('page-enter')},500);
+   if(bar){bar.classList.remove('run');void bar.offsetWidth;bar.classList.add('run')}
+   var btn=nav&&nav.querySelector('button.active');
+   if(btn){btn.classList.remove('nav-pop');void btn.offsetWidth;btn.classList.add('nav-pop');setTimeout(function(){btn.classList.remove('nav-pop')},400)}
   };
  }
 
