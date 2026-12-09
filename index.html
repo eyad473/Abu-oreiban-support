@@ -546,6 +546,123 @@ input[type="tel"],input[inputmode="numeric"],input[inputmode="tel"],.ticket {fon
 }
 @media(prefers-reduced-motion:reduce) { .nav button {transition:none;} }
 </style>
+<style id="motion-system">
+/* ============================================================
+   Phase 2 — Motion system: tab transitions, mobile bottom bar,
+   scroll reveal, skeletons, portal entrance, counters.
+   Everything here is disabled by prefers-reduced-motion and by
+   the in-portal «تقليل الحركة» button (body.reduce-motion).
+   ============================================================ */
+:root{--ease-spring:cubic-bezier(.34,1.4,.5,1);--bottom-bar-h:64px}
+.visually-hidden{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ---------- Navigation: icons + sliding indicator ---------- */
+.nav{position:relative;isolation:isolate}
+.nav-ico{display:grid;place-items:center;line-height:0}
+.nav-ico .pi{width:20px;height:20px;stroke-width:1.9}
+.nav-label{display:block;min-width:0}
+.nav button{gap:6px;z-index:1}
+.nav button .notification-count{margin-inline-start:4px}
+.nav-indicator{position:absolute;z-index:0;left:0;top:0;width:var(--ind-w,0);height:var(--ind-h,0);
+  transform:translate(var(--ind-x,0),var(--ind-y,0));border-radius:var(--r-md);pointer-events:none;opacity:0;
+  background:linear-gradient(135deg,#102b46,#18536d);box-shadow:0 9px 20px #102b4633,inset 0 1px #ffffff22;
+  transition:transform .42s var(--ease-out),width .42s var(--ease-out),height .42s var(--ease-out),opacity .2s ease}
+.nav.has-indicator .nav-indicator{opacity:1}
+.nav.has-indicator button.active{background:transparent!important;box-shadow:none!important;border-color:transparent!important;color:#fff}
+.nav.ind-instant .nav-indicator{transition:none}
+html[data-theme="dark"] .nav-indicator{background:linear-gradient(135deg,#1c4a66,#1f6a7a)}
+
+@media(min-width:701px){
+  .nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+
+/* ---------- Mobile: fixed bottom navigation bar ---------- */
+@media(max-width:700px){
+  .nav{position:fixed;z-index:900;left:0;right:0;bottom:0;margin:0!important;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0!important;
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));background-color:var(--surface);
+    border-top:1px solid var(--border);box-shadow:0 -8px 26px #102b4612;-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px)}
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and (color:color-mix(in srgb,red 50%,blue)){.nav{background-color:color-mix(in srgb,var(--surface) 86%,transparent)}}
+  .nav button{flex-direction:column;gap:3px;min-height:var(--bottom-bar-h)!important;padding:6px 2px!important;border:0!important;border-radius:var(--r-md)!important;
+    background:transparent!important;box-shadow:none!important;color:var(--text-muted)!important;font-size:var(--fs-2xs)!important;font-weight:700;line-height:1.3!important;transform:none!important}
+  .nav button:after{display:none}
+  .nav button.active{color:var(--brand-600)!important}
+  html[data-theme="dark"] .nav button.active{color:#7fd6d0!important}
+  .nav-ico{width:46px;height:30px;transition:transform .35s var(--ease-spring)}
+  .nav button.active .nav-ico{transform:translateY(-1px)}
+  .nav-ico .pi{width:22px;height:22px}
+  .nav button .notification-count{position:absolute;top:5px;left:calc(50% - 22px);margin:0;min-width:18px;height:18px;font-size:9px;box-shadow:0 0 0 2px var(--surface)}
+  .nav-indicator{border-radius:var(--r-pill);background:#168b861f!important;box-shadow:none!important}
+  html[data-theme="dark"] .nav-indicator{background:#3fb3ad2e!important}
+  .nav.has-indicator button.active{color:var(--brand-600)!important}
+  #portalMain{padding-bottom:calc(var(--bottom-bar-h) + 28px + env(safe-area-inset-bottom))}
+  #portalToast{bottom:calc(var(--bottom-bar-h) + 22px + env(safe-area-inset-bottom))}
+}
+
+/* ---------- Tab transitions (direction-aware, RTL) ---------- */
+@keyframes tabInFwd{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+@keyframes tabInBack{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes riseInSoft{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.tab-in-fwd{animation:tabInFwd .34s var(--ease-out) both!important}
+.tab-in-back{animation:tabInBack .34s var(--ease-out) both!important}
+.tab-in-fwd>*,.tab-in-back>*{animation:riseInSoft .42s var(--ease-out) both;animation-delay:calc(var(--i,0) * 55ms + 60ms)}
+
+/* ---------- Scroll reveal ---------- */
+@keyframes revealIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+.reveal-pending.reveal-pending{opacity:0;animation:none!important}
+.reveal-in.reveal-in{animation:revealIn .55s var(--ease-out) both!important;animation-delay:var(--rd,0ms)!important}
+
+/* ---------- Skeleton loaders ---------- */
+@keyframes skShimmer{from{background-position:150% 0}to{background-position:-50% 0}}
+.sk{display:block;height:12px;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--surface-3) 25%,var(--surface) 45%,var(--surface-3) 65%);background-size:220% 100%;animation:skShimmer 1.3s linear infinite}
+.sk-group{display:grid;gap:10px;text-align:start}
+.sk-item{display:grid;gap:9px;padding:14px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface)}
+.sk-title{height:14px;width:55%}
+.sk-line{width:92%}.sk-line.short{width:64%}
+.sk-row{display:flex;align-items:center;gap:11px}
+.sk-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:var(--r-md)}
+.sk-row .sk-lines{flex:1;display:grid;gap:8px}
+.aid-state.is-loading{border:0;padding:0;background:transparent}
+.announcement-loading.is-skeleton{padding:0;border:0;text-align:start}
+.is-pending-count{display:inline-block!important;min-width:2.2ch;color:transparent!important;border-radius:8px;
+  background:linear-gradient(90deg,var(--surface-3) 25%,var(--surface) 45%,var(--surface-3) 65%);background-size:220% 100%;animation:skShimmer 1.3s linear infinite}
+
+/* ---------- Portal entrance after verification ---------- */
+@keyframes enterDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@keyframes enterUpBar{from{transform:translateY(110%)}to{transform:none}}
+.portal-enter #portalHeader .brand,.portal-enter #portalHeader .hero-copy{animation:enterDown .55s var(--ease-out) both}
+.portal-enter #portalHeader .hero-copy{animation-delay:.08s}
+.portal-enter #portalWelcome{animation:riseInSoft .55s var(--ease-out) .14s both}
+.portal-enter .phase3-tools{animation:riseInSoft .5s var(--ease-out) .2s both}
+.portal-enter #tab-home>*{animation:riseInSoft .55s var(--ease-out) both;animation-delay:calc(var(--i,0) * 80ms + 260ms)}
+@media(min-width:701px){.portal-enter .nav{animation:riseInSoft .5s var(--ease-out) .22s both}}
+@media(max-width:700px){.portal-enter .nav{animation:enterUpBar .6s var(--ease-out) .3s both}}
+
+/* ---------- Verification success: drawn check + pulse ring ---------- */
+@keyframes drawCheck{to{stroke-dashoffset:0}}
+@keyframes ringPulse{from{transform:scale(.7);opacity:.7}to{transform:scale(1.9);opacity:0}}
+.verify-check{position:relative}
+.verify-check .pi path{stroke-dasharray:24;stroke-dashoffset:24}
+.verify-overlay.show .verify-check .pi path{animation:drawCheck .45s .28s var(--ease-out) forwards}
+.verify-check:after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #08744355;opacity:0}
+.verify-overlay.show .verify-check:after{animation:ringPulse 1.1s .35s ease-out 2}
+.verify-overlay.show .verify-dialog h2,.verify-overlay.show .verify-dialog .welcome-name,.verify-overlay.show .verify-dialog p{animation:riseInSoft .45s var(--ease-out) both}
+.verify-overlay.show .verify-dialog h2{animation-delay:.18s}
+.verify-overlay.show .verify-dialog .welcome-name{animation-delay:.28s}
+
+/* ---------- Gate first paint ---------- */
+.gate-brand{animation:enterDown .5s var(--ease-out) both}
+.gate-card{animation:riseInSoft .55s var(--ease-out) .08s both}
+
+/* ---------- Motion off ---------- */
+@media(prefers-reduced-motion:reduce){
+  .nav-indicator,.nav-ico{transition:none!important}
+  .tab-in-fwd,.tab-in-back,.tab-in-fwd>*,.tab-in-back>*,.reveal-in,.portal-enter *,.gate-brand,.gate-card,.verify-overlay.show *{animation:none!important}
+  .verify-check .pi path{stroke-dashoffset:0}
+  .sk,.is-pending-count{animation:none!important}
+}
+body.reduce-motion .verify-check .pi path{stroke-dashoffset:0}
+body.reduce-motion .reveal-pending{opacity:1!important}
+</style>
 <style id="auto-dark-theme">
 /* AUTO-GENERATED by tools/build-dark-theme.py — do not edit by hand. */
 html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
@@ -905,6 +1022,25 @@ html[data-theme="dark"] .family-correction-panel{border:1px solid var(--border,#
 html[data-theme="dark"] .family-correction-panel textarea[readonly]{background:#1d2628;color:#b9c7d3}
 html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:var(--text-muted)}
 html[data-theme="dark"] button:focus-visible,html[data-theme="dark"] input:focus-visible,html[data-theme="dark"] select:focus-visible,html[data-theme="dark"] textarea:focus-visible{outline:2px solid var(--teal)}
+html[data-theme="dark"] .visually-hidden{border:0}
+html[data-theme="dark"] .nav-indicator{background:linear-gradient(135deg,#102b46,#18536d);box-shadow:0 9px 20px #00000099,inset 0 1px #364c6322}
+html[data-theme="dark"] .nav.has-indicator button.active{background:transparent!important;box-shadow:none!important;border-color:transparent!important;color:#fff}
+html[data-theme="dark"][data-theme="dark"] .nav-indicator{background:linear-gradient(135deg,#1c4a66,#1f6a7a)}
+@media(max-width:700px){html[data-theme="dark"] .nav{background-color:var(--surface);border-top:1px solid var(--border);box-shadow:0 -8px 26px #00000043}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and (color:color-mix(in srgb,red 50%,blue)){html[data-theme="dark"] .nav{background-color:color-mix(in srgb,var(--surface) 86%,transparent)}}
+html[data-theme="dark"] .nav button{border:0!important;background:transparent!important;box-shadow:none!important;color:var(--text-muted)!important}
+html[data-theme="dark"] .nav button.active{color:var(--brand-600)!important}
+html[data-theme="dark"][data-theme="dark"] .nav button.active{color:#7fd6d0!important}
+html[data-theme="dark"] .nav button .notification-count{box-shadow:0 0 0 2px var(--surface)}
+html[data-theme="dark"] .nav-indicator{background:#168b861f!important;box-shadow:none!important}
+html[data-theme="dark"][data-theme="dark"] .nav-indicator{background:#3fb3ad2e!important}
+html[data-theme="dark"] .nav.has-indicator button.active{color:var(--brand-600)!important}}
+html[data-theme="dark"] .sk{background:linear-gradient(90deg,var(--surface-3) 25%,var(--surface) 45%,var(--surface-3) 65%)}
+html[data-theme="dark"] .sk-item{border:1px solid var(--border);background:var(--surface)}
+html[data-theme="dark"] .aid-state.is-loading{border:0;background:transparent}
+html[data-theme="dark"] .announcement-loading.is-skeleton{border:0}
+html[data-theme="dark"] .is-pending-count{color:transparent!important;background:linear-gradient(90deg,var(--surface-3) 25%,var(--surface) 45%,var(--surface-3) 65%)}
+html[data-theme="dark"] .verify-check:after{border:2px solid #08744355}
 </style>
 <style id="design-system">
 /* ============================================================
@@ -1027,7 +1163,7 @@ input::placeholder,textarea::placeholder{color:var(--text-subtle)}
 <section id="portalWelcome" aria-label="ترحيب وحالة الاتصال"><div class="welcome-copy"><small>مرحباً بعودتك إلى بوابة الأهالي</small><strong id="portalGreeting">أهلاً وسهلاً بك</strong><p>هذه مساحتك لمتابعة خدمات أسرتك والتواصل مع إدارة المخيم.</p></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="section-heading" id="openNotifications" aria-label="فتح الإشعارات" style="margin:0;border:1px solid var(--line);background:var(--surface);border-radius:var(--r-pill);padding:7px 10px;color:var(--ink);font:inherit;font-size:var(--fs-xs);font-weight:800"><svg class="official-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg> الإشعارات <span id="bellCount" class="notification-count hidden">0</span></button><span id="connectionChip" class="connection-chip">متصل</span><button type="button" class="btn secondary" id="logoutBtn">تسجيل الخروج</button></div></section>
 <div class="phase3-tools" aria-label="أدوات تسهيل الاستخدام"><button type="button" id="toggleAccess">أدوات تسهيل القراءة</button><button type="button" id="readAnnouncements"><svg class="official-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4zm13-2a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14"/></svg> قراءة الإعلانات</button></div><div class="access-panel" id="accessPanel" aria-label="إعدادات العرض"><b>إعدادات العرض والقراءة</b><div class="actions"><button type="button" class="tool-btn" id="fontSmaller" aria-label="تصغير الخط">A−</button><button type="button" class="tool-btn" id="fontReset">حجم عادي</button><button type="button" class="tool-btn" id="fontLarger" aria-label="تكبير الخط">A+</button><button type="button" class="tool-btn" id="contrastToggle">تباين مرتفع</button><button type="button" class="tool-btn" id="motionToggle">تقليل الحركة</button></div><p class="offline-note">تُطبق هذه الإعدادات على هذه الصفحة فقط، ويمكن إعادتها للوضع الطبيعي في أي وقت.</p></div>
 <nav class="nav" aria-label="خدمات البوابة">
-<button class="active" data-tab="home">الرئيسية</button><button data-tab="data">بياناتي</button><button data-tab="aid">مساعداتي</button><button data-tab="request">إرسال طلب</button><button data-tab="notifications"><svg class="official-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg> الإشعارات <span id="navBellCount" class="notification-count hidden">0</span></button>
+<button class="active" data-tab="home"><span class="nav-ico" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" focusable="false"><path d="M4 10.5 12 4l8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="nav-label">الرئيسية</span></button><button data-tab="data"><span class="nav-ico" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2a3.6 3.6 0 0 1 6.4 0M14.5 10h3.5M14.5 13.5h3.5"/></svg></span><span class="nav-label">بياناتي</span></button><button data-tab="aid"><span class="nav-ico" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" focusable="false"><path d="M4 9.5h16V20H4z"/><path d="M3 6.5h18v3H3zM12 6.5V20"/><path d="M12 6.5c-1.5-3-5-3-5-.8 0 .8 1.2.8 5 .8zM12 6.5c1.5-3 5-3 5-.8 0 .8-1.2.8-5 .8z"/></svg></span><span class="nav-label">مساعداتي</span></button><button data-tab="request"><span class="nav-ico" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" focusable="false"><path d="M20.5 3.5 10 14"/><path d="M20.5 3.5 14 20.5l-4-6.5-6.5-4z"/></svg></span><span class="nav-label">إرسال طلب</span></button><button data-tab="notifications"><span class="nav-ico" aria-hidden="true"><svg class="pi" viewBox="0 0 24 24" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span class="nav-label">الإشعارات</span><span id="navBellCount" class="notification-count hidden">0</span></button>
 </nav>
 <section id="tab-home">
 <section class="resident-fund" id="residentFund" hidden aria-label="مساهمة الأسرة الشهرية">
@@ -1058,7 +1194,7 @@ input::placeholder,textarea::placeholder{color:var(--text-subtle)}
  <div class="notice" style="margin-top:8px">تنويه: عند كتابة شكوى أو طلب خدمات روتيني واضح، قد يُسجَّل تلقائياً في صندوق الإدارة دون موافقة إضافية. لا تكتب أرقام الهوية أو تفاصيل صحية حساسة هنا.</div><div id="aiChatStatus" class="ai-status" role="status" aria-live="polite"></div>
  <p class="ai-privacy">المساعد تجريبي، وقد يخطئ. لا تكتب أرقام الهوية أو المعلومات الطبية أو كلمات المرور. إجاباته ليست قرارات رسمية بشأن المساعدات أو الطلبات.</p>
 </section>
-<section class="card" id="announcementsCard"><div class="section-heading"><div><h3>إعلانات إدارة المخيم</h3><p class="sub" style="margin:3px 0 0">التعميمات والتنويهات المعتمدة من إدارة المخيم</p></div><span class="pill">الإعلانات الرسمية</span></div><button type="button" class="btn secondary" id="refreshAnnouncements" style="margin-bottom:10px">تحديث الإعلانات</button><div id="announcementsContent"><div class="announcement-loading">جارٍ تحميل الإعلانات الرسمية…</div></div></section>
+<section class="card" id="announcementsCard"><div class="section-heading"><div><h3>إعلانات إدارة المخيم</h3><p class="sub" style="margin:3px 0 0">التعميمات والتنويهات المعتمدة من إدارة المخيم</p></div><span class="pill">الإعلانات الرسمية</span></div><button type="button" class="btn secondary" id="refreshAnnouncements" style="margin-bottom:10px">تحديث الإعلانات</button><div id="announcementsContent"><div class="announcement-loading is-skeleton" role="status"><div class="sk-group" aria-hidden="true"><div class="sk-item"><span class="sk sk-title"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></div><div class="sk-item"><span class="sk sk-title"></span><span class="sk sk-line short"></span></div></div><span class="visually-hidden">جارٍ تحميل الإعلانات الرسمية…</span></div></div></section>
 <section class="card" id="digitalCardSection"><div class="section-heading"><div><h3>بطاقتي الرقمية</h3><p class="sub" style="margin:3px 0 0">بطاقة تعريف الأسرة — احفظها كصورة على هاتفك</p></div><span class="pill">خاصة</span></div>
 <div id="digitalFamilyCard" class="digital-family-card"><div class="digital-card-top"><b>⌂ مخيم أبو عريبان</b><span class="digital-card-brand">البطاقة الرقمية للأسرة</span></div><div class="digital-card-title">بطاقة الأسرة</div><div class="digital-card-name" id="digitalFamilyName">تظهر بعد التحقق</div><div class="digital-card-meta digital-card-meta-grid"><div><small>رقم الهوية</small><b id="digitalFamilyId">—</b></div><div><small>عدد أفراد الأسرة</small><b id="digitalFamilyCount">—</b></div><div><small>رقم الجوال</small><b id="digitalFamilyPhone">—</b></div></div><div class="digital-card-bottom"><span>بطاقة تعريفية داخل البوابة وليست وثيقة رسمية لإثبات الهوية</span><span>2026</span></div></div>
 <div class="actions"><button type="button" class="btn" id="downloadFamilyCard">تنزيل البطاقة صورة PNG</button></div><p class="sub" style="margin:10px 0 0">البطاقة تعريفية داخل البوابة وليست إثبات هوية رسمياً. الصورة تُحفظ على جهازك، وقد تبقى ضمن التنزيلات.</p></section>
@@ -1350,7 +1486,7 @@ function aidRender(){
 async function aidLoad(force=false){
  if(!supportSessionToken||!verifiedFamily)return;
  if(aidLoaded&&!force){aidRender();return}
- $('aidList').className='aid-state';$('aidList').textContent='جارٍ تحميل سجل المساعدات الرسمي…';$('aidRefresh').disabled=true;
+ $('aidList').className='aid-state is-loading';$('aidList').innerHTML=window.skeletonMarkup?skeletonMarkup('جارٍ تحميل سجل المساعدات الرسمي…',3,'row'):'جارٍ تحميل سجل المساعدات الرسمي…';$('aidRefresh').disabled=true;
  try{
   const result=await api('/support/distributions',{});
   aidRecords=Array.isArray(result.items)?result.items:[];aidLoaded=true;
@@ -1851,6 +1987,150 @@ if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serv
   }catch(error){const m=error.name==='AbortError'?'انتهت مهلة الانتظار. حاول مجدداً.':error.message;addBubble(m,'bot');status.textContent=m;status.className='ai-status error';}
   finally{busy=false;send.disabled=false;input.disabled=false;input.focus();}
  });
+})();
+</script>
+<script>
+/* Phase 2 — Motion system. Wraps the existing tab()/unlockPortal() without changing their logic. */
+(function(){
+ var root=document.documentElement,TABS=['home','data','aid','request','notifications'];
+ var mq=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+ function motionOK(){return !mq.matches&&!document.body.classList.contains('reduce-motion')}
+ function byId(id){return document.getElementById(id)}
+
+ /* ---------- Skeleton markup helper (used by loaders) ---------- */
+ window.skeletonMarkup=function(label,count,kind){
+  var items='';for(var i=0;i<(count||2);i++){
+   items+=kind==='row'
+    ?'<div class="sk-item"><div class="sk-row"><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-title"></span><span class="sk sk-line short"></span></span></div></div>'
+    :'<div class="sk-item"><span class="sk sk-title"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></div>';
+  }
+  return '<div class="sk-group" aria-hidden="true">'+items+'</div><span class="visually-hidden">'+(label||'جارٍ التحميل…')+'</span>';
+ };
+
+ /* ---------- Navigation indicator ---------- */
+ var nav=document.querySelector('.nav'),indicator=null;
+ if(nav){indicator=document.createElement('span');indicator.className='nav-indicator';indicator.setAttribute('aria-hidden','true');nav.insertBefore(indicator,nav.firstChild)}
+ function placeIndicator(instant){
+  if(!nav||!indicator)return;
+  var active=nav.querySelector('button.active');
+  if(!active||!active.offsetWidth){nav.classList.remove('has-indicator');return}
+  var mobile=window.matchMedia('(max-width:700px)').matches;
+  var w=active.offsetWidth,h=active.offsetHeight,x=active.offsetLeft,y=active.offsetTop;
+  if(mobile){var iw=Math.min(56,w-8),ih=32;x=x+(w-iw)/2;y=y+6;w=iw;h=ih}
+  if(instant||!motionOK())nav.classList.add('ind-instant');
+  nav.style.setProperty('--ind-w',w+'px');nav.style.setProperty('--ind-h',h+'px');
+  nav.style.setProperty('--ind-x',x+'px');nav.style.setProperty('--ind-y',y+'px');
+  nav.classList.add('has-indicator');
+  if(nav.classList.contains('ind-instant'))requestAnimationFrame(function(){requestAnimationFrame(function(){nav.classList.remove('ind-instant')})});
+ }
+ window.addEventListener('resize',function(){placeIndicator(true)});
+ if(window.ResizeObserver&&nav)new ResizeObserver(function(){placeIndicator(true)}).observe(nav);
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){placeIndicator(true)});
+
+ /* ---------- Tab transitions ---------- */
+ var entering=false;
+ function currentTab(){var b=document.querySelector('.nav button.active');return b?b.dataset.tab:null}
+ if(typeof window.tab==='function'){
+  var originalTab=window.tab;
+  window.tab=tab=function(name){
+   var prev=currentTab();
+   originalTab(name);
+   placeIndicator(prev===null);
+   var panel=byId('tab-'+name);
+   if(!panel||prev===name||entering||!motionOK()){scan();return}
+   var dir=TABS.indexOf(name)>TABS.indexOf(prev)?'tab-in-fwd':'tab-in-back';
+   panel.classList.remove('tab-enter','tab-in-fwd','tab-in-back');
+   Array.prototype.forEach.call(panel.children,function(c,i){c.style.setProperty('--i',Math.min(i,6))});
+   void panel.offsetWidth;panel.classList.add(dir);
+   setTimeout(function(){panel.classList.remove(dir)},900);
+   /* Bring the new panel into view when the user switched from far down the page (bottom bar on mobile). */
+   var top=panel.getBoundingClientRect().top;
+   if(top<0)window.scrollTo({top:window.scrollY+top-12,behavior:'smooth'});
+   scan();
+  };
+ }
+
+ /* ---------- Portal entrance after verification / session restore ---------- */
+ if(typeof window.unlockPortal==='function'){
+  var originalUnlock=window.unlockPortal;
+  window.unlockPortal=unlockPortal=function(){
+   var animate=motionOK();
+   entering=true;
+   try{originalUnlock.apply(this,arguments)}finally{entering=false}
+   placeIndicator(true);
+   if(!animate)return;
+   var home=byId('tab-home');
+   if(home)Array.prototype.forEach.call(home.children,function(c,i){c.style.setProperty('--i',Math.min(i,6))});
+   root.classList.remove('portal-enter');void root.offsetWidth;root.classList.add('portal-enter');
+   setTimeout(function(){root.classList.remove('portal-enter');scan()},1500);
+  };
+ }
+
+ /* ---------- Scroll reveal ---------- */
+ var REVEAL='.card,.home-stat,.home-shortcut,.member-card,.announcement-item,.notice-item,.health-person,.service-guide-item,.status-panel,.aid-entry,.request-card';
+ var seen=typeof WeakSet==='function'?new WeakSet():null,io=null,batch=0;
+ if('IntersectionObserver' in window&&seen){
+  io=new IntersectionObserver(function(entries){
+   var n=0;
+   entries.forEach(function(e){
+    var el=e.target;
+    if(!e.isIntersecting){
+     /* Jumped past it (fast scroll / anchor): show it at once, without animation. */
+     if(e.boundingClientRect.bottom<0&&el.getClientRects().length){io.unobserve(el);el.classList.remove('reveal-pending')}
+     return;
+    }
+    io.unobserve(el);
+    el.style.setProperty('--rd',Math.min(n++*70,350)+'ms');
+    el.classList.remove('reveal-pending');el.classList.add('reveal-in');
+    setTimeout(function(){el.classList.remove('reveal-in');el.style.removeProperty('--rd')},1100);
+   });
+  },{rootMargin:'0px 0px -6% 0px',threshold:0.08});
+ }
+ function scan(){
+  if(!io||!motionOK()||root.classList.contains('session-checking'))return;
+  var vh=window.innerHeight;
+  document.querySelectorAll(REVEAL).forEach(function(el){
+   if(seen.has(el))return;
+   if(!el.getClientRects().length)return;          /* hidden tab: register when it is shown */
+   seen.add(el);
+   if(el.getBoundingClientRect().top<vh*0.94)return; /* already on screen: no reveal */
+   el.classList.add('reveal-pending');io.observe(el);
+  });
+ }
+ var scanQueued=false;
+ function queueScan(){if(scanQueued)return;scanQueued=true;requestAnimationFrame(function(){scanQueued=false;scan()})}
+ var main=byId('portalMain');
+ if(main&&window.MutationObserver)new MutationObserver(queueScan).observe(main,{childList:true,subtree:true});
+
+ /* ---------- Animated counters + pending shimmer ---------- */
+ var COUNTERS=['homeFamilyCount','homeRequestCount','homePendingCount','homeUnreadCount','aidTotal','aidTypes'];
+ COUNTERS.forEach(function(id){
+  var el=byId(id);if(!el||!window.MutationObserver)return;
+  var last=null,writing=false,raf=0,obs;
+  function sync(){
+   if(writing)return;
+   var text=(el.textContent||'').trim();
+   var pending=text===''||text==='—'||text==='-';
+   el.classList.toggle('is-pending-count',pending);
+   clearTimeout(el._pendingTimer);
+   if(pending){el._pendingTimer=setTimeout(function(){el.classList.remove('is-pending-count')},12000);return}
+   var m=text.match(/^(\D*)(\d{1,6})(\D*)$/);
+   if(!m){last=null;return}
+   var to=+m[2],from=last===null?0:last;last=to;
+   if(from===to||!motionOK())return;
+   cancelAnimationFrame(raf);
+   var start=performance.now(),dur=Math.min(900,350+Math.abs(to-from)*40);
+   (function step(now){
+    var t=Math.min(1,(now-start)/dur),e=1-Math.pow(1-t,3),v=Math.round(from+(to-from)*e);
+    writing=true;el.textContent=m[1]+v+m[3];obs.takeRecords();writing=false; /* drop our own frame's mutation */
+    if(t<1)raf=requestAnimationFrame(step);
+   })(start);
+  }
+  obs=new MutationObserver(sync);obs.observe(el,{childList:true,characterData:true,subtree:true});
+  sync();
+ });
+
+ placeIndicator(true);
 })();
 </script>
 <script>

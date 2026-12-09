@@ -1,5 +1,5 @@
 /* Stage 4: cache only public application shell; never cache API or private responses. */
-const CACHE='abu-oreiban-residents-redesign1-shell-v8';
+const CACHE='abu-oreiban-residents-redesign2-shell-v9';
 const PREFIX='abu-oreiban-residents-';
 const SHELL=['./index.html','./manifest.webmanifest'];
 const shellURL=new URL('./index.html',self.registration.scope).href;
