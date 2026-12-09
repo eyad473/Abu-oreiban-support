@@ -1,0 +1,86 @@
+/* ============================================================
+   Abu Oreiban portal — Design System (Phase 1)
+   Single source of truth for colour, type, radius, elevation
+   and motion. Light values reproduce the existing look; dark
+   values are applied with html[data-theme="dark"].
+   ============================================================ */
+:root{
+  /* Brand */
+  --brand-900:#102b46; --brand-800:#123e5a; --brand-700:#176b87; --brand-600:#176b78; --brand-500:#168b86;
+  --gold-400:#d8bd7b; --gold-500:#c9a86a;
+  /* Surfaces & text */
+  --bg:#f4f7fa; --surface:#ffffff; --surface-2:#f7fafc; --surface-3:#eef3f7; --surface-raised:#ffffff;
+  --border:#dce5ec; --border-strong:#c3d4df;
+  --text-strong:#102b46; --text:#152b40; --text-muted:#66788a; --text-subtle:#8492a0; --on-brand:#ffffff;
+  /* Status */
+  --success:#087443; --success-soft:#e8f8ef; --warning:#946200; --warning-soft:#fff6df;
+  --danger:#b42318; --danger-soft:#fff0ef; --info:#1756a0; --info-soft:#eaf3ff;
+  /* Legacy aliases (older rules still read these) */
+  --navy:var(--brand-900); --blue:var(--brand-700); --teal:var(--brand-500); --ink:var(--text);
+  --muted:var(--text-muted); --line:var(--border); --card:var(--surface); --gold:var(--gold-500);
+  /* Typography scale */
+  --fs-2xs:10px; --fs-xs:11px; --fs-sm:12px; --fs-md:13px; --fs-base:14px; --fs-lg:16px;
+  --fs-xl:18px; --fs-2xl:20px; --fs-3xl:23px; --fs-4xl:27px;
+  --fw-regular:400; --fw-medium:500; --fw-semibold:600; --fw-bold:700; --fw-heavy:800;
+  /* Radius scale */
+  --r-sm:10px; --r-md:12px; --r-lg:15px; --r-xl:18px; --r-2xl:24px; --r-pill:999px;
+  /* Elevation */
+  --shadow-sm:0 4px 12px #173b5a0a; --shadow-md:0 10px 26px #173b5a12; --shadow-lg:0 22px 60px #061a2c2e;
+  /* Focus & motion */
+  --focus-ring:#d4a34a; --ease-out:cubic-bezier(.22,.8,.36,1);
+  --motion-fast:180ms; --motion-smooth:280ms;
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --brand-900:#0d2236; --brand-800:#103248; --brand-700:#2a8fb0; --brand-600:#4fb3b0; --brand-500:#3fb3ad;
+  --bg:#0a1622; --surface:#111f2d; --surface-2:#0e1b28; --surface-3:#172838; --surface-raised:#152536;
+  --border:#22374a; --border-strong:#2e4a61;
+  --text-strong:#e8f0f6; --text:#d3dfe8; --text-muted:#93a7b8; --text-subtle:#7a8fa1; --on-brand:#ffffff;
+  --success:#5fd39a; --success-soft:#0f2a1f; --warning:#e9bf5b; --warning-soft:#2b2311;
+  --danger:#ff8a80; --danger-soft:#2e1516; --info:#8bbcf5; --info-soft:#13253b;
+  --shadow-sm:0 4px 12px #0000003d; --shadow-md:0 10px 26px #00000052; --shadow-lg:0 22px 60px #00000080;
+  --focus-ring:#e2bd65;
+  color-scheme:dark;
+}
+html[data-theme="dark"] body{background:var(--bg);color:var(--text)}
+html.theme-switching,html.theme-switching *,html.theme-switching *:before,html.theme-switching *:after{
+  transition:background-color .35s ease,border-color .35s ease,color .35s ease,fill .35s ease!important}
+
+/* Icons */
+.pi{flex:0 0 auto}
+.gate-emblem .pi,.logo .pi,.session-boot-mark .pi{width:28px;height:28px;stroke-width:1.7}
+.gate-lock .pi{width:30px;height:30px;stroke-width:1.6}
+.verify-check .pi{width:40px;height:40px;stroke-width:2.4}
+.home-stat-icon .pi,.service-guide-icon .pi,.health-section-mark .pi{width:21px;height:21px}
+.health-symbol .pi{width:15px;height:15px;stroke-width:2}.logo,.gate-emblem,.session-boot-mark,.verify-check,.home-stat-icon,.service-guide-icon,.health-section-mark,.health-symbol{display:grid;place-items:center}
+
+/* Theme toggle */
+.brand,.gate-brand{position:relative}
+.theme-toggle{margin-inline-start:auto;flex:0 0 auto;width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:var(--r-md);cursor:pointer;
+  transition:background-color var(--motion-fast) ease,transform var(--motion-fast) var(--ease-out),border-color var(--motion-fast) ease}
+.theme-toggle .pi{width:20px;height:20px;transition:transform .45s var(--ease-out),opacity .25s ease}
+.theme-toggle .theme-icon-sun{position:absolute;opacity:0;transform:rotate(-90deg) scale(.6)}
+.theme-toggle{position:relative}
+html[data-theme="dark"] .theme-toggle .theme-icon-moon{opacity:0;transform:rotate(90deg) scale(.6)}
+html[data-theme="dark"] .theme-toggle .theme-icon-sun{opacity:1;transform:none}
+.theme-toggle:active{transform:scale(.93)}
+.theme-toggle.on-dark{border:1px solid #ffffff38;background:#ffffff14;color:#f2d89a}
+.theme-toggle.on-dark:hover{background:#ffffff24}
+.theme-toggle.on-light{border:1px solid var(--border);background:var(--surface);color:var(--brand-600);box-shadow:var(--shadow-sm)}
+.theme-toggle.on-light:hover{border-color:var(--border-strong)}
+
+/* Unified component states */
+.btn{border-radius:var(--r-md);cursor:pointer;transition:transform var(--motion-fast) var(--ease-out),box-shadow var(--motion-fast) ease,filter var(--motion-fast) ease,background-color var(--motion-fast) ease}
+.btn:hover:not(:disabled){filter:brightness(1.06);box-shadow:0 8px 18px #176b8726}
+html[data-theme] .btn.secondary:hover:not(:disabled){filter:none;box-shadow:none;background:var(--surface-3)}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed;box-shadow:none;filter:grayscale(.3)}
+.card{border-radius:var(--r-xl)}
+.field input,.field select,.field textarea{border-radius:var(--r-md)}
+input::placeholder,textarea::placeholder{color:var(--text-subtle)}
+:where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--focus-ring)!important;outline-offset:3px}
+::selection{background:#168b8633}
+
+@media(prefers-reduced-motion:reduce){
+  .theme-toggle,.theme-toggle .pi,.btn{transition:none!important}
+  html.theme-switching *{transition:none!important}
+}

@@ -1,0 +1,12 @@
+{
+  "name": "abu-oreiban-support-portal",
+  "private": true,
+  "description": "Residents portal for Abu Oreiban camp (static site, no build step).",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build:dark": "python3 tools/build-dark-theme.py"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}
