@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" direction="rtl">
+  <!-- مصدر صورة المشاركة (og:image). الصورة المنشورة هي img/og-image.png المولّدة من هذا الملف بخط IBM Plex Sans Arabic. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123e5a"/>
+      <stop offset="1" stop-color="#0b2440"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.1" r="0.6">
+      <stop offset="0" stop-color="#168b86" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#168b86" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect x="0" y="606" width="1200" height="24" fill="#c9a86a"/>
+  <g transform="translate(966 92)">
+    <rect width="150" height="150" rx="34" fill="#ffffff" fill-opacity=".1" stroke="#ffffff" stroke-opacity=".25" stroke-width="2"/>
+    <g transform="translate(21 19) scale(4.5)" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 20h18"/><path d="M12 4 4 20"/><path d="m12 4 8 16"/><path d="m9 20 3-6 3 6" stroke="#d8bd7b"/>
+    </g>
+  </g>
+  <g font-family="'IBM Plex Sans Arabic', 'DejaVu Sans', sans-serif" text-anchor="start" fill="#ffffff">
+    <text x="1116" y="330" font-size="76" font-weight="700">بوابة أهالي مخيم أبو عريبان</text>
+    <text x="1116" y="404" font-size="38" font-weight="500" fill="#d8e6ef">النصيرات – المحافظة الوسطى – قطاع غزة</text>
+    <text x="1116" y="478" font-size="32" font-weight="500" fill="#d8bd7b">الخدمات الإلكترونية والدعم الفني للأهالي</text>
+    <text x="84" y="560" font-size="30" font-weight="500" fill="#a9c1d1" direction="ltr" text-anchor="start">Abu Oreiban (Abu Ariban) Camp</text>
+  </g>
+</svg>

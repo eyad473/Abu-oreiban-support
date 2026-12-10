@@ -1,0 +1,24 @@
+name: IndexNow (Bing / Yandex)
+
+# بعد كل تحديث على main ينشره Cloudflare تلقائياً، نبلغ محركات البحث بالروابط العامة مجاناً.
+on:
+  push:
+    branches: [main]
+    paths: ['*.html', 'src/**', 'css/**', 'wrangler.toml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for Cloudflare deployment
+        run: sleep 90
+      - run: node scripts/indexnow.mjs

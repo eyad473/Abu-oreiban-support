@@ -1,0 +1,8 @@
+# ترويسات الملفات الثابتة التي تُقدَّم مباشرة دون المرور بالـ Worker (انظر run_worker_first في wrangler.toml).
+/img/*
+  Cache-Control: public, max-age=604800
+  X-Content-Type-Options: nosniff
+/css/*
+  X-Content-Type-Options: nosniff
+/js/*
+  X-Content-Type-Options: nosniff

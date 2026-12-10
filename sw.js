@@ -1,5 +1,5 @@
 /* Cache only the public application shell and public fonts; never cache API or private responses. */
-const VERSION='redesign6-shell-v13';
+const VERSION='seo1-shell-v14';
 const PREFIX='abu-oreiban-residents-';
 const CACHE=PREFIX+VERSION;
 const FONT_CACHE=PREFIX+'fonts-v1';

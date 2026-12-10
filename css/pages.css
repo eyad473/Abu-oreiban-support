@@ -1,0 +1,56 @@
+/* الصفحات العامة (عن المخيم، الدعم الفني، الأسئلة الشائعة، الخصوصية، 404).
+   تعتمد على متغيرات css/design-system.css، فتعمل تلقائياً في الوضعين النهاري والليلي. */
+*{box-sizing:border-box}
+html{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-size:15px;line-height:1.9}
+a{color:var(--brand-700)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:6px}
+.skip-link{position:absolute;inset-inline-start:12px;top:-60px;background:var(--surface);color:var(--text-strong);padding:8px 14px;border-radius:var(--r-md);z-index:10}
+.skip-link:focus{top:12px}
+.site-header{background:linear-gradient(135deg,#123e5a,#0b2440);color:#fff;padding:18px 16px 0}
+.site-header-inner,.site-main,.site-footer-inner{max-width:880px;margin-inline:auto}
+.site-brand{display:flex;align-items:center;gap:12px}
+.site-brand a.home-link{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;min-width:0}
+.site-logo{width:46px;height:46px;border-radius:var(--r-lg);background:#ffffff1a;border:1px solid #ffffff40;display:grid;place-items:center;flex:0 0 auto}
+.site-logo svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.site-name{font-weight:700;font-size:17px;line-height:1.4;display:block}
+.site-tag{font-size:12px;opacity:.85;display:block}
+.site-header .theme-toggle{margin-inline-start:auto;width:42px;height:42px;border-radius:var(--r-md);border:1px solid #ffffff40;background:#ffffff14;color:#fff;cursor:pointer;display:grid;place-items:center;padding:0}
+.site-header .theme-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html[data-theme="dark"] .theme-icon-moon,html:not([data-theme="dark"]) .theme-icon-sun{display:none}
+.site-nav{display:flex;gap:4px;overflow-x:auto;margin-top:14px;padding-bottom:0;scrollbar-width:none}
+.site-nav::-webkit-scrollbar{display:none}
+.site-nav a{color:#dbe7f0;text-decoration:none;font-size:14px;font-weight:500;padding:9px 12px;border-radius:10px 10px 0 0;white-space:nowrap}
+.site-nav a:hover{color:#fff;background:#ffffff14}
+.site-nav a[aria-current="page"]{background:var(--bg);color:var(--text-strong);font-weight:700}
+.site-main{padding:22px 16px 40px}
+.breadcrumbs{font-size:13px;color:var(--text-muted);margin-bottom:6px}
+.breadcrumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.breadcrumbs li+li:before{content:"‹";margin-inline-end:6px;color:var(--text-subtle)}
+.breadcrumbs a{color:var(--text-muted)}
+h1{font-size:26px;line-height:1.5;color:var(--text-strong);margin:4px 0 10px}
+h2{font-size:20px;line-height:1.5;color:var(--text-strong);margin:30px 0 8px}
+h3{font-size:17px;line-height:1.5;color:var(--text-strong);margin:20px 0 6px}
+.lead{font-size:16.5px;color:var(--text)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-xl);padding:18px 20px;margin:16px 0;box-shadow:var(--shadow-sm)}
+.card>h2:first-child,.card>h3:first-child{margin-top:0}
+.steps{margin:8px 0;padding-inline-start:22px}
+.steps li{margin:6px 0}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.btn-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:10px 18px;border-radius:var(--r-md);background:var(--brand-700);color:#fff;text-decoration:none;font-weight:700}
+.btn-link.secondary{background:var(--surface);color:var(--text-strong);border:1px solid var(--border-strong)}
+.note{background:var(--info-soft);border:1px solid var(--border);border-radius:var(--r-md);padding:12px 14px;font-size:14px}
+.faq-list details{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);margin:10px 0;padding:0 16px}
+.faq-list summary{cursor:pointer;font-weight:700;color:var(--text-strong);padding:14px 0;list-style-position:inside}
+.faq-list summary h2{display:inline;font-size:16px;margin:0}
+.faq-list details p{margin:0 0 14px}
+.links-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0}
+.links-grid a{display:block;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;text-decoration:none;color:var(--text-strong);font-weight:700}
+.links-grid a small{display:block;font-weight:400;color:var(--text-muted);font-size:13px;line-height:1.7}
+[lang="en"]{font-family:system-ui,Arial,sans-serif}
+.site-footer{border-top:1px solid var(--border);background:var(--surface-2);padding:20px 16px 26px;font-size:13px;color:var(--text-muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:10px}
+.site-footer nav a{color:var(--text)}
+.footer-credit{display:block;margin-top:6px}
+@media(max-width:480px){h1{font-size:22px}h2{font-size:18px}.card{padding:15px}.site-name{font-size:15px}}
+@media(prefers-reduced-motion:no-preference){.btn-link,.links-grid a{transition:transform .18s ease}.btn-link:hover,.links-grid a:hover{transform:translateY(-1px)}}

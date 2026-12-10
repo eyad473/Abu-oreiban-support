@@ -23,10 +23,20 @@ js/app.js               منطق البوابة الأصلي (التحقق، ا�
 js/motion.js            طبقة الحركة
 js/interactive.js       الواجهة التفاعلية
 js/theme.js             التبديل بين الوضع النهاري والليلي
+src/                    الـ Worker: robots.txt و sitemap.xml و noindex والتحويلات (انظر قسم محركات البحث)
+about/support/faq/privacy.html  الصفحات العامة، و 404.html صفحة الخطأ
 sw.js                   عامل الخدمة: يخزّن ملفات الواجهة والخط للعمل دون إنترنت، ولا يخزّن بيانات الأسر
 tools/, tests/          أدوات التطوير والاختبارات — لا تُنشر على الموقع (انظر .assetsignore)
 ```
 لا توجد خطوة بناء: الملفات تُنشر كما هي.
+
+## محركات البحث (SEO) والخصوصية
+- الصفحات العامة الوحيدة: `/` و`/about` و`/support` و`/faq` و`/privacy`، وقائمتها في `PUBLIC_PAGES` داخل `src/seo.mjs` (ومنها يُولَّد `sitemap.xml`). عند تعديل صفحة حدّث `lastmod` الخاص بها.
+- كل ما عداها (`/api/*`، مسارات الإدارة، الروابط بمعاملات، صفحات الخطأ) يحمل `X-Robots-Tag: noindex`.
+- رموز التحقق من Google Search Console و Bing Webmaster: ضعها في `wrangler.toml` (`GOOGLE_SITE_VERIFICATION` و`BING_SITE_VERIFICATION`).
+- الرابط المعتمد: `SITE_ORIGIN` في `wrangler.toml`. عند إضافة دومين خاص حدّثه، وضع الرابط القديم في `ALIAS_HOSTS`، وحدّث روابط `canonical` و`og:url` في ملفات HTML.
+- IndexNow يعمل تلقائياً بعد كل push على main (`.github/workflows/indexnow.yml`)، أو يدوياً: `npm run indexnow`.
+- لا تضع أي بيانات أسر في الصفحات العامة أو الوسوم الوصفية أو `sitemap.xml`.
 
 ## التطوير
 - بعد أي تعديل على ملفات `css/`، أعد توليد ألوان الوضع الليلي:

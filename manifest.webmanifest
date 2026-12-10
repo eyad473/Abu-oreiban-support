@@ -1,10 +1,19 @@
 {
-  "name": "إدارة مخيم أبو عريبان",
+  "name": "بوابة أهالي مخيم أبو عريبان",
   "short_name": "مخيم أبو عريبان",
-  "start_url": "./",
+  "description": "البوابة الإلكترونية لأهالي مخيم أبو عريبان – النصيرات، المحافظة الوسطى، قطاع غزة.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f4f7fa",
   "theme_color": "#0b2440",
   "dir": "rtl",
-  "lang": "ar"
+  "lang": "ar",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
 }

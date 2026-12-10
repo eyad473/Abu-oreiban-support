@@ -1,5 +1,27 @@
 name = "abu-oreiban-support"
+main = "src/worker.mjs"
 compatibility_date = "2026-09-20"
 
 [assets]
 directory = "."
+binding = "ASSETS"
+# صفحات بروابط نظيفة: about.html تُقدَّم على /about
+html_handling = "auto-trailing-slash"
+# أي رابط غير موجود يُرجع 404.html بحالة 404 حقيقية
+not_found_handling = "404-page"
+# الـ Worker يمرّ على الصفحات والملفات العامة لإضافة الترويسات (noindex، الكاش، التحقق).
+# ملفات التصميم والصور تُقدَّم مباشرة بدون تشغيل الـ Worker (أسرع ولا تُحسب من حصة الطلبات المجانية).
+run_worker_first = ["/*", "!/css/*", "!/js/*", "!/img/*"]
+
+[vars]
+# الرابط المعتمد الوحيد للموقع (بدون / في النهاية). إذا أضفت دوميناً خاصاً لاحقاً: ضعه هنا،
+# وضع رابط workers.dev في ALIAS_HOSTS ليُحوَّل إليه تلقائياً بـ 301، وحدّث روابط canonical في ملفات HTML.
+SITE_ORIGIN = "https://abu-oreiban-support.eyad2000515.workers.dev"
+# روابط بديلة (مفصولة بفواصل) تُحوَّل إلى SITE_ORIGIN. مثال: "abu-oreiban-support.eyad2000515.workers.dev"
+ALIAS_HOSTS = ""
+
+# ===== عدّل هنا: رموز التحقق من محركات البحث =====
+# Google Search Console ← طريقة «علامة HTML» ← انسخ قيمة content فقط (بدون الوسم كاملاً) وضعها بين علامتي التنصيص.
+GOOGLE_SITE_VERIFICATION = ""
+# Bing Webmaster Tools ← طريقة «HTML Meta Tag» (msvalidate.01) ← انسخ قيمة content فقط.
+BING_SITE_VERIFICATION = ""
