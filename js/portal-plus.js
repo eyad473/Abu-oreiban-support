@@ -172,7 +172,9 @@ function saveA11y(){try{localStorage.setItem(A11Y_KEY,JSON.stringify({font:typeo
  if(p.contrast){document.body.classList.add('high-contrast');$('contrastToggle')?.setAttribute('aria-pressed','true')}
  if(p.motion){document.body.classList.add('reduce-motion');$('motionToggle')?.setAttribute('aria-pressed','true')}
 })();
-['fontLarger','fontSmaller','fontReset','contrastToggle','motionToggle'].forEach(id=>$(id)?.addEventListener('click',()=>setTimeout(saveA11y,0)));
+// This file loads after app.js, so these listeners run after its own and see the new state.
+['fontLarger','fontSmaller','fontReset','contrastToggle','motionToggle'].forEach(id=>$(id)?.addEventListener('click',saveA11y));
+addEventListener('pagehide',saveA11y);
 
 /* ================= 6. Android app ================= */
 function tellApp(message){try{if(IN_APP&&window.AbuOreibanApp)window.AbuOreibanApp.postMessage(JSON.stringify(message))}catch(e){}}
