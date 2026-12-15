@@ -24,5 +24,9 @@ jobs:
           python3 tools/build-dark-theme.py
           git diff --exit-code css/dark-theme.css || (echo "::error::css/dark-theme.css is stale. Run: npm run build:dark" && exit 1)
       - run: npm install --no-audit --no-fund
+      - name: dist/ is up to date
+        run: |
+          npm run build
+          git diff --exit-code -- dist sw.js '*.html' || (echo "::error::dist/ is stale. Run: npm run build" && exit 1)
       - run: npx playwright install --with-deps chromium
       - run: npm test

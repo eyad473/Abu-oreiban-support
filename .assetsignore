@@ -20,3 +20,8 @@
 !img/
 !img/*.png
 !img/*.svg
+!dist/
+!dist/*.css
+!dist/*.js
+!fonts/
+!fonts/*.woff2

@@ -9,7 +9,7 @@ and light borders become dark borders. Brand-dark areas (hero, family card)
 and translucent decorations are left as they are.
 
 Run after any CSS change:  python3 tools/build-dark-theme.py  (or: npm run build:dark)
-It reads the stylesheets linked from index.html, in order, and rewrites
+It reads the stylesheets of the dist/portal.css bundle (tools/build.mjs), in order, and rewrites
 css/dark-theme.css. css/design-system.css (hand-themed tokens) is not read.
 """
 import colorsys
@@ -21,7 +21,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 INDEX = ROOT / 'index.html'
 DARK = 'html[data-theme="dark"]'
 OUTPUT = 'css/dark-theme.css'
-SKIP_FILES = {OUTPUT, 'css/design-system.css'}
+# fonts.css has no colours; portal-plus.css styles its dark mode with the theme variables.
+SKIP_FILES = {OUTPUT, 'css/design-system.css', 'css/fonts.css', 'css/portal-plus.css'}
+BUILD = ROOT / 'tools' / 'build.mjs'
 
 BG_PROPS = {'background', 'background-color', 'background-image'}
 TEXT_PROPS = {'color', 'fill', 'stroke', '-webkit-text-fill-color', 'caret-color', 'text-decoration-color'}
@@ -230,10 +232,11 @@ def emit(nodes):
 
 
 def main():
-    html = INDEX.read_text(encoding='utf-8')
-    sheets = re.findall(r'<link rel="stylesheet" href="\./(css/[^"]+)">', html)
+    # index.html loads one bundle (dist/portal.css); tools/build.mjs lists its sheets in order.
+    bundle = re.search(r"'dist/portal\.css':\s*\[([^\]]*)\]", BUILD.read_text(encoding='utf-8'))
+    sheets = re.findall(r"'(css/[^']+)'", bundle.group(1)) if bundle else []
     if OUTPUT not in sheets:
-        sys.exit(f'{OUTPUT} is not linked from index.html')
+        sys.exit(f'{OUTPUT} is not in the dist/portal.css bundle (tools/build.mjs)')
     css_parts = [(ROOT / s).read_text(encoding='utf-8') for s in sheets if s not in SKIP_FILES]
     css = re.sub(r'/\*.*?\*/', '', '\n'.join(css_parts), flags=re.S)
     nodes, _ = parse_block(css)

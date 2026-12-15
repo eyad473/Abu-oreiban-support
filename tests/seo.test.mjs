@@ -143,3 +143,15 @@ test('no family data in public pages or the sitemap', async () => {
   const text = pages.replace(/google17777bc5c25a3d45|7123cttNb1dUYTMK9/g, '');
   assert.doesNotMatch(text.replace(/<svg[\s\S]*?<\/svg>/g, ''), /(?<![\w.#-])\d{9,}(?![\w.-])/);
 });
+
+test('assetlinks.json lets the portal Android app open portal links, with no redirect', async () => {
+  const res = await get('/.well-known/assetlinks.json');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /application\/json/);
+  const [entry] = await res.json();
+  assert.deepEqual(entry.relation, ['delegate_permission/common.handle_all_urls']);
+  assert.equal(entry.target.package_name, 'ps.abuoreiban.portal');
+  assert.deepEqual(entry.target.sha256_cert_fingerprints, ['58:08:54:FC:1C:08:D3:7E:B8:4C:39:99:B8:D8:99:21:71:8D:8D:C8:7B:38:B2:35:B6:17:F8:0E:A7:EC:F2:9F']);
+  const custom = await (await get('/.well-known/assetlinks.json', { ...ENV, ANDROID_CERT_SHA256: 'aa'.repeat(32) })).json();
+  assert.equal(custom[0].target.sha256_cert_fingerprints[0], Array(32).fill('AA').join(':'));
+});

@@ -1,63 +1,87 @@
-/* Cache only the public application shell and public fonts; never cache API or private responses. */
-const VERSION='seo1-shell-v14';
+/*
+ * Service worker of the residents' portal. Caches only public files; never the API or family data.
+ *
+ * - The page (/) : network first, but after 4 seconds without an answer the saved copy is shown
+ *   (and replaced in the background when the network answers). Works offline too.
+ * - /dist and /fonts files carry a content hash (?v=...): served from the cache at once, they never
+ *   go stale, because a change produces a new address. tools/build.mjs fills SHELL and the versions.
+ */
+const VERSION='build-d10f0755e8';
 const PREFIX='abu-oreiban-residents-';
 const CACHE=PREFIX+VERSION;
-const FONT_CACHE=PREFIX+'fonts-v1';
-const SHELL=[
- './index.html','./manifest.webmanifest',
- './css/base.css','./css/motion.css','./css/interactive.css','./css/dark-theme.css','./css/design-system.css',
- './js/app.js','./js/motion.js','./js/interactive.js','./js/theme.js'
-];
+const SHELL=["/","/manifest.webmanifest","/dist/portal.css","/dist/offline-vault.min.js","/dist/app.min.js","/dist/motion.min.js","/dist/interactive.min.js","/dist/portal-plus.min.js","/dist/theme.min.js","/fonts/ibm-plex-sans-arabic-arabic-400.woff2","/fonts/ibm-plex-sans-arabic-arabic-500.woff2","/fonts/ibm-plex-sans-arabic-arabic-700.woff2"];
+const ASSET_VERSIONS={"/dist/portal.css":"5685439ffc","/dist/pages.css":"714f94607f","/dist/offline-vault.min.js":"64ee9c3280","/dist/app.min.js":"a637485023","/dist/motion.min.js":"2a8a5421cf","/dist/interactive.min.js":"83b65ddcd4","/dist/portal-plus.min.js":"1da34d4fcd","/dist/theme.min.js":"6e2288174c"};
+const NAV_TIMEOUT_MS=4000;
 const scope=self.registration.scope;
-const shellURL=new URL('./index.html',scope).href;
-const shellAssets=new Set(SHELL.map(path=>new URL(path,scope).href));
-const FONT_HOSTS=new Set(['fonts.googleapis.com','fonts.gstatic.com']);
+const shellURL=new URL('./',scope).href;
+
+const versioned=path=>ASSET_VERSIONS[path]?path+'?v='+ASSET_VERSIONS[path]:path;
 
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE)
-  .then(cache=>cache.addAll(SHELL.map(path=>new Request(path,{cache:'reload'}))))
+  .then(cache=>cache.addAll(SHELL.map(path=>new Request(new URL(versioned(path),scope).href,{cache:'reload'}))))
   .then(()=>self.skipWaiting()));
  // If a file cannot be fetched, install fails and the previous, complete cache stays in use.
 });
 self.addEventListener('activate',event=>{
  event.waitUntil((async()=>{
   const keys=await caches.keys();
-  await Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==CACHE&&key!==FONT_CACHE).map(key=>caches.delete(key)));
+  await Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==CACHE).map(key=>caches.delete(key)));
+  if(self.registration.navigationPreload)await self.registration.navigationPreload.enable().catch(()=>{});
   await self.clients.claim();
  })());
 });
 
-/* Network first, so updates appear at once; the cached copy is used only when offline. */
-function networkFirst(event,request,cacheKey){
- event.respondWith(fetch(request).then(response=>{
-  if(response.ok&&response.type==='basic'){
-   const copy=response.clone();
-   event.waitUntil(caches.open(CACHE).then(cache=>cache.put(cacheKey,copy)));
-  }
+function pageResponse(event){
+ const fromNetwork=(event.preloadResponse?Promise.resolve(event.preloadResponse).then(r=>r||fetch(event.request)):fetch(event.request))
+  .then(response=>{
+   if(response.ok&&response.type==='basic'){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(c=>c.put(shellURL,copy)))}
+   return response;
+  });
+ event.waitUntil(fromNetwork.catch(()=>{}));
+ return new Promise(resolve=>{
+  let done=false;
+  const useCache=async()=>{const cached=await caches.match(shellURL);if(cached&&!done){done=true;resolve(cached)}return cached};
+  const timer=setTimeout(useCache,NAV_TIMEOUT_MS);
+  fromNetwork.then(r=>{clearTimeout(timer);if(!done){done=true;resolve(r)}})
+   .catch(async()=>{clearTimeout(timer);const cached=await useCache();if(!done){done=true;resolve(cached||Response.error())}});
+ });
+}
+
+function cacheFirst(event){
+ event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{
+  if(response.ok&&response.type==='basic'){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(c=>c.put(event.request,copy)))}
   return response;
- }).catch(async()=>(await caches.match(cacheKey,{ignoreSearch:true}))||Response.error()));
+ })));
 }
 
 self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||request.cache==='no-store')return;
  const url=new URL(request.url);
-
- // Public web font (stylesheet + font files): serve from cache, refresh in the background.
- if(FONT_HOSTS.has(url.hostname)){
-  event.respondWith(caches.open(FONT_CACHE).then(async cache=>{
-   const cached=await cache.match(request);
-   const network=fetch(request).then(response=>{if(response.ok||response.type==='opaque')cache.put(request,response.clone());return response});
-   if(cached){event.waitUntil(network.catch(()=>{}));return cached}
-   return network;
-  }));
-  return;
- }
  if(url.origin!==self.location.origin)return;
+ const root=new URL('./',scope).pathname;
+ if(request.mode==='navigate'&&(url.pathname===root||url.pathname===root+'index.html')){event.respondWith(pageResponse(event));return}
+ if(url.pathname.startsWith(root+'dist/')||url.pathname.startsWith(root+'fonts/')||url.pathname===root+'manifest.webmanifest'){cacheFirst(event);return}
+ // Everything else (including API calls and family data) bypasses the service worker.
+});
 
- const isShellNavigation=request.mode==='navigate'&&(url.pathname===new URL('./',scope).pathname||url.pathname===new URL('./index.html',scope).pathname);
- if(isShellNavigation){networkFirst(event,request,shellURL);return}
- const asset=url.origin+url.pathname;
- if(shellAssets.has(asset)){networkFirst(event,request,asset);return}
- // All other requests bypass service-worker caching (including API and user data).
+/* Web Push: a reply or status change on a request, or a new announcement (sent by the Moood server). */
+self.addEventListener('push',event=>{
+ let data={};try{data=event.data?event.data.json():{}}catch(e){}
+ const title=data.title||'بوابة أهالي مخيم أبو عريبان';
+ event.waitUntil(self.registration.showNotification(title,{
+  body:data.body||'لديك تحديث جديد في البوابة.',icon:'/img/icon-192.png',badge:'/img/favicon-32.png',
+  tag:data.tag||'portal',renotify:true,dir:'rtl',lang:'ar',data:{url:data.url||'/'}
+ }));
+});
+self.addEventListener('notificationclick',event=>{
+ event.notification.close();
+ const target=new URL(event.notification.data&&event.notification.data.url||'/',self.location.origin);
+ if(target.origin!==self.location.origin)return;
+ event.waitUntil((async()=>{
+  const wins=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const w of wins){if(new URL(w.url).origin===target.origin){await w.focus();return w.navigate(target.href)}}
+  return self.clients.openWindow(target.href);
+ })());
 });
