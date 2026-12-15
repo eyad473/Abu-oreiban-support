@@ -42,6 +42,20 @@ function redirect(location, status = 301) {
   return new Response(null, { status, headers: { Location: location, 'Cache-Control': 'public, max-age=3600' } });
 }
 
+// تطبيق أندرويد الرسمي للبوابة (android/). البصمة هي SHA-256 لشهادة مفتاح توقيع التطبيق.
+// عند النشر على Google Play أضف بصمة «App signing key» من Play Console إلى ANDROID_CERT_SHA256 في wrangler.toml (مفصولة بفواصل).
+export const ANDROID_PACKAGE = 'com.abuoreiban.portal';
+export const ANDROID_CERT_SHA256 = ['64:7B:96:7D:AF:E3:0B:63:B1:1F:80:23:73:BE:56:C3:B7:82:40:B1:E0:DD:41:A8:69:E5:97:8E:81:AA:48:D5'];
+
+export function assetLinks(env) {
+  const extra = String((env && env.ANDROID_CERT_SHA256) || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+  const fingerprints = [...new Set([...ANDROID_CERT_SHA256, ...extra])];
+  return [{
+    relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],
+    target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: fingerprints },
+  }];
+}
+
 export function robotsTxt(env) {
   const base = origin(env);
   return [
@@ -125,6 +139,13 @@ export async function handle(request, env) {
   // ملفات الإعداد لا تُقدَّم للزوار.
   if (url.pathname === '/_headers' || url.pathname === '/_redirects') {
     return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': NOINDEX } });
+  }
+
+  // ربط تطبيق أندرويد بالموقع (Digital Asset Links): يجعل التطبيق يفتح البوابة بملء الشاشة بدون شريط عنوان.
+  if (url.pathname === '/.well-known/assetlinks.json') {
+    return new Response(request.method === 'HEAD' ? null : JSON.stringify(assetLinks(env)), {
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff' },
+    });
   }
 
   // ملف تحقق Google بطريقة «ملف HTML» يجب أن يُقدَّم بحالة 200 على رابطه الحرفي (بدون تحويل إلى رابط نظيف).

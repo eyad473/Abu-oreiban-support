@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handle, PUBLIC_PAGES, DEFAULT_ORIGIN } from '../src/seo.mjs';
+import { handle, PUBLIC_PAGES, DEFAULT_ORIGIN, ANDROID_PACKAGE } from '../src/seo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ORIGIN = DEFAULT_ORIGIN;
@@ -142,4 +142,17 @@ test('no family data in public pages or the sitemap', async () => {
   // No national-ID-like or phone-like numbers (9+ digits) outside the IndexNow/Google tokens.
   const text = pages.replace(/google17777bc5c25a3d45|7123cttNb1dUYTMK9/g, '');
   assert.doesNotMatch(text.replace(/<svg[\s\S]*?<\/svg>/g, ''), /(?<![\w.#-])\d{9,}(?![\w.-])/);
+});
+
+test('assetlinks.json links the Android app (TWA) to the site', async () => {
+  const res = await get('/.well-known/assetlinks.json');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('Content-Type'), /application\/json/);
+  const [link] = await res.json();
+  assert.ok(link.relation.includes('delegate_permission/common.handle_all_urls'));
+  assert.equal(link.target.namespace, 'android_app');
+  assert.equal(link.target.package_name, ANDROID_PACKAGE);
+  assert.ok(link.target.sha256_cert_fingerprints.every(f => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)));
+  const extra = await (await get('/.well-known/assetlinks.json', { ...ENV, ANDROID_CERT_SHA256: 'aa:bb' })).json();
+  assert.ok(extra[0].target.sha256_cert_fingerprints.includes('AA:BB'));
 });

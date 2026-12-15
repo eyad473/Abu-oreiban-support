@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.application'
+}
+
+// ===== إعدادات التطبيق =====
+def siteHost = 'abu-oreiban-support.eyad2000515.workers.dev'
+def siteUrl = "https://${siteHost}/"
+
+android {
+    namespace = 'com.abuoreiban.portal'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId 'com.abuoreiban.portal'
+        minSdk 24
+        targetSdk 37
+        // ارفع versionCode مع كل إصدار (أو يُمرَّر تلقائياً من GitHub Actions)
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as Integer)
+        versionName(System.getenv('VERSION_NAME') ?: '1.0.0')
+
+        manifestPlaceholders = [
+            hostName       : siteHost,
+            defaultUrl     : siteUrl,
+            launcherName   : 'مخيم أبو عريبان',
+            themeColor     : '#0B2440',
+            themeColorDark : '#0B2440',
+            navColor       : '#0B2440',
+            navColorDark   : '#0B2440',
+            backgroundColor: '#F4F7FA',
+        ]
+        // يجب تهريب علامات التنصيص وإلا يحذفها أندرويد من النص فيفشل ربط التطبيق بالموقع
+        resValue 'string', 'assetStatements', '[{\\"relation\\":[\\"delegate_permission/common.handle_all_urls\\"],\\"target\\":{\\"namespace\\":\\"web\\",\\"site\\":\\"https://' + siteHost + '\\"}}]'
+    }
+
+    // التوقيع: keystore.properties محلياً، أو متغيرات البيئة في GitHub Actions
+    def ksProps = new Properties()
+    def ksFile = rootProject.file('keystore.properties')
+    if (ksFile.exists()) ksFile.withInputStream { ksProps.load(it) }
+    def ksVal = { String k, String env -> ksProps.getProperty(k) ?: System.getenv(env) }
+    signingConfigs {
+        release {
+            def path = ksVal('storeFile', 'ANDROID_KEYSTORE_PATH')
+            if (path) {
+                storeFile = file(path)
+                storePassword = ksVal('storePassword', 'ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = ksVal('keyAlias', 'ANDROID_KEY_ALIAS')
+                keyPassword = ksVal('keyPassword', 'ANDROID_KEY_PASSWORD')
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signingConfigs.release.storeFile) signingConfig = signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    buildFeatures { resValues = true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}
