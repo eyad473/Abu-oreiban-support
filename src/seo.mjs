@@ -11,6 +11,19 @@
  * بعد التحقق من الهوية داخل المتصفح فقط.
  */
 
+// بصمة SHA-256 لشهادة توقيع تطبيق البوابة (نفس مفتاح تطبيق التوزيعات).
+export const PORTAL_APP_PACKAGE = 'ps.abuoreiban.portal';
+const DEFAULT_CERT_SHA256 = '58:08:54:FC:1C:08:D3:7E:B8:4C:39:99:B8:D8:99:21:71:8D:8D:C8:7B:38:B2:35:B6:17:F8:0E:A7:EC:F2:9F';
+export function assetLinks(env) {
+  const prints = String((env && env.ANDROID_CERT_SHA256) || DEFAULT_CERT_SHA256)
+    .split(',').map(v => v.trim().replace(/[^0-9a-f]/gi, '').toUpperCase()).filter(v => v.length === 64)
+    .map(v => v.match(/../g).join(':'));
+  return [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: PORTAL_APP_PACKAGE, sha256_cert_fingerprints: prints },
+  }];
+}
+
 export const DEFAULT_ORIGIN = 'https://abu-oreiban-support.eyad2000515.workers.dev';
 
 /* الصفحات العامة الوحيدة التي تُفهرس وتظهر في sitemap.xml.
@@ -114,6 +127,14 @@ export async function handle(request, env) {
   if (url.protocol === 'http:' && !isLocalHost(url.hostname)) {
     url.protocol = 'https:';
     return redirect(url.toString());
+  }
+
+  // روابط التطبيق (Android App Links): تطبيق البوابة يفتح روابط هذا الموقع مباشرة.
+  // يُقدَّم بدون أي تحويل كما يشترط Android، وبصمة شهادة التوقيع من ANDROID_CERT_SHA256.
+  if (url.pathname === '/.well-known/assetlinks.json') {
+    return new Response(request.method === 'HEAD' ? null : JSON.stringify(assetLinks(env)), {
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' },
+    });
   }
 
   // 2) توحيد الرابط: أي رابط بديل مذكور في ALIAS_HOSTS يُحوَّل إلى الرابط المعتمد.

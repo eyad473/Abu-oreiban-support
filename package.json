@@ -1,14 +1,16 @@
 {
   "name": "abu-oreiban-support-portal",
   "private": true,
-  "description": "Residents portal for Abu Oreiban camp (static site, no build step).",
+  "description": "Residents portal for Abu Oreiban camp (static site; npm run build minifies css/ and js/ into dist/).",
   "scripts": {
+    "build": "node tools/build.mjs",
     "test": "node --test tests/*.test.js tests/*.test.mjs",
     "test:seo": "node --test tests/seo.test.mjs",
     "indexnow": "node scripts/indexnow.mjs",
     "build:dark": "python3 tools/build-dark-theme.py"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "playwright": "^1.63.0"
   }
 }
