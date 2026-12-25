@@ -252,3 +252,18 @@ test('welcome scene shows one star per member and a tap enters at once', async (
   assert.deepEqual(state.errors, []);
   await context.close();
 });
+
+test('the contribution card is drawn at once and keeps its place while its numbers load', async () => {
+  const { context, page } = await open();
+  let release; const gate = new Promise(r => { release = r; });
+  await context.route(/fund\/resident\/status/, async r => { await gate; await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, month: new URL(r.request().url()).searchParams.get('month'), status: 'paid', requiredAgorot: 300, paidAgorot: 300, remainingAgorot: 0 }) }); });
+  await page.reload();
+  await page.waitForSelector('#portalMain:not(.hidden)');
+  assert.ok(await page.isVisible('#residentFund.fund-loading'));
+  const top = () => page.evaluate(() => document.querySelector('#residentFund').nextElementSibling.offsetTop);
+  const before = await top();
+  release();
+  await page.waitForSelector('#residentFund.fund-paid:not(.fund-loading)');
+  assert.ok(Math.abs(await top() - before) <= 2, `the page below moved by ${await top() - before}px`);
+  await context.close();
+});

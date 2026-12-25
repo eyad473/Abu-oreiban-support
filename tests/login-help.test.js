@@ -87,7 +87,7 @@ test('no connection: Arabic text on screen and in the message', async () => {
 test('failure while loading the family after correct answers names that stage', async () => {
   const { page, context } = await open({ '/support/challenge': [200, QUESTIONS], '/support/verify': [200, { ok: true, sessionToken: 's' }], '/support/lookup': [500, { ok: false }] });
   await lookup(page);
-  await page.fill('#q1', '1'); await page.fill('#q2', '2'); await page.click('#verifyBtn');
+  await page.fill('#q1', '1987'); await page.fill('#q2', '2'); await page.click('#verifyBtn');
   await page.waitForSelector('#loginHelp:visible');
   assert.ok((await message(page)).includes('بعد نجاح التحقق'));
   await context.close();
@@ -132,5 +132,39 @@ test('login scene: a star per digit, Arabic digits accepted, the tent lights wit
   assert.ok(before < 1 && (await state()).lit === 1);
   await page.click('#restartBtn');
   assert.ok((await state()).lit < before);
+  await context.close();
+});
+
+test('questions: an incomplete answer costs no attempt, pasted dates and phones are reduced, focus moves on', async () => {
+  let sent = 0;
+  const questions = [{ key: 'a0', label: 'ما سنة ميلاد مريم (زوجة) المسجّلة في الكشف؟', kind: 'year' }, { key: 'a1', label: 'ما آخر أربعة أرقام من رقم الجوال المسجّل للأسرة؟', kind: 'last4' }];
+  const { page, context } = await open({ '/support/challenge': [200, { ok: true, challengeId: 'c', questions }], '/support/verify': [403, { ok: false, error: 'إجابة واحدة على الأقل غير صحيحة.' }] });
+  page.on('request', r => { if (r.url().endsWith('/support/verify') && r.method() === 'POST') sent++; });
+  await lookup(page);
+  await page.waitForSelector('#a0');
+  await page.locator('#a0').pressSequentially('19');
+  await page.click('#verifyBtn');
+  assert.match(await page.textContent('.question.is-invalid .field-error'), /4 أرقام/);
+  assert.equal(sent, 0);
+  await page.locator('#a0').pressSequentially('85');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'a1', 'moves to the next question');
+  await page.fill('#a0', '1985-05-20');
+  assert.equal(await page.inputValue('#a0'), '1985');
+  await page.fill('#a1', '0599123456');
+  assert.equal(await page.inputValue('#a1'), '3456');
+  assert.equal(await page.locator('.question.filled').count(), 2);
+  await page.click('#verifyBtn');
+  await page.waitForSelector('#loginHelp:visible');
+  assert.equal(sent, 1);
+  await context.close();
+});
+
+test('questions: the member count has plus and minus buttons', async () => {
+  const { page, context } = await open({ '/support/challenge': [200, QUESTIONS] });
+  await lookup(page);
+  await page.waitForSelector('#q2');
+  for (let i = 0; i < 3; i++) await page.click('[data-count="1"]');
+  await page.click('[data-count="-1"]');
+  assert.equal(await page.inputValue('#q2'), '2');
   await context.close();
 });

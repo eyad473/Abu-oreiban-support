@@ -81,15 +81,17 @@ function residentFundCurrentMonth(){const d=new Date();const parts=new Intl.Date
 let residentFundRequest=0,residentFundSession='';
 async function loadResidentFund({silent=false}={}){
  const card=$('residentFund'),badge=$('residentFundStatus'),message=$('residentFundMessage');
- if(!supportSessionToken||!verifiedFamily)return;
+ if(!supportSessionToken)return;
  const request=++residentFundRequest,token=supportSessionToken;
  const refresh=$('residentFundRefresh');
  refresh.disabled=true;
  const month=residentFundCurrentMonth();$('residentFundMonth').textContent=new Intl.DateTimeFormat('ar',{timeZone:'Asia/Gaza',month:'long',year:'numeric'}).format(new Date(month+'-15T12:00:00Z'));
  if(badge.dataset.month!==month||residentFundSession!==token){
   badge.dataset.month=month;
-  residentFundSession=token;
-  card.hidden=true;
+  residentFundSession=token;delete card.dataset.loaded;
+  /* البطاقة مرسومة من أول لحظة بمكانها، وتمتلئ الأرقام فور وصولها. */
+  card.classList.remove('fund-paid','fund-unpaid','fund-partial');card.classList.add('fund-loading');card.hidden=false;
+  badge.className='resident-fund-pill';badge.textContent='لحظات…';message.textContent='جارٍ تجهيز حالة المساهمة…';
  }
  if(!silent&&!card.hidden)message.textContent='جارٍ تحديث حالة المساهمة…';
  const connection=new AbortController();
@@ -101,7 +103,7 @@ async function loadResidentFund({silent=false}={}){
   if(!r.ok||!data.ok||data.month!==month)throw Error(data.error||'تعذر تحديث حالة المساهمة');
   const money=n=>n==null?'—':(Number(n)/100).toFixed(2)+' ₪';
   $('residentFundRequired').textContent=money(data.requiredAgorot);$('residentFundPaid').textContent=money(data.paidAgorot);$('residentFundRemaining').textContent=money(data.remainingAgorot);
-  const state=data.status;
+  const state=data.status;card.dataset.loaded='1';
   card.classList.remove('fund-paid','fund-unpaid','fund-partial');
   if(['paid','unpaid','partial'].includes(state))card.classList.add('fund-'+state);
   badge.className='resident-fund-pill '+state;
@@ -110,12 +112,13 @@ async function loadResidentFund({silent=false}={}){
   else if(state==='unknown'){badge.textContent='بحاجة لمراجعة';message.textContent='يرجى مراجعة الإدارة لتأكيد مكان إقامة الأسرة وتحديد المساهمة.'}
   else{badge.textContent='لم يتم السداد';message.textContent='لم تُسجل مساهمة لهذا الشهر حتى الآن. إذا قمتم بالدفع، يرجى انتظار تأكيد الإدارة.'}
   return data;
- }catch(e){if(request!==residentFundRequest||token!==supportSessionToken)return null;card.classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
+ }catch(e){if(request!==residentFundRequest||token!==supportSessionToken)return null;
+  if(silent&&card.dataset.loaded)return null; /* تحديث صامت تعثّر: تبقى آخر حالة مؤكدة */
+  card.classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
  finally{
   clearTimeout(timeout);
   if(request===residentFundRequest&&token===supportSessionToken){
-   refresh.disabled=false;
-   card.hidden=false;
+   refresh.disabled=false;card.classList.remove('fund-loading');
   }
  }
 }
@@ -712,21 +715,51 @@ const LOGIN_SUPPORT_WHATSAPP='972567392571';
 const LOGIN_STAGES={id:'إدخال رقم الهوية',verify:'الإجابة عن أسئلة التحقق',load:'تحميل بيانات الأسرة بعد نجاح التحقق'};
 let loginWrong={id:'',count:0};
 function gateStep(n){$('gateStep').textContent=`الخطوة ${n} من 2`;$('portalGate').dataset.step=n;$('gateTitle').textContent=n===1?'أهلًا بك في بوابة الأهالي':'أسئلة التحقق';$('gateLead').textContent=n===1?'أدخل رقم الهوية، ثم أجب عن أسئلة قصيرة عن أسرتك.':'أجب كما هو مسجل في بيانات أسرتك، حتى نتأكد من هويتك.';paintGate()}
+/* لكل نوع سؤال خانة تناسبه. النوع يصل من الخادم، وإن غاب يُعرف من نص السؤال. */
+const QUESTION_KINDS={
+ year:{icon:'calendar',hint:'السنة كاملة من 4 أرقام، مثل 1986.',size:4,error:'اكتب سنة الميلاد كاملة من 4 أرقام.',ok:v=>/^(19|20)\d{2}$/.test(v)&&+v<=new Date().getFullYear()},
+ last4:{icon:'device',hint:'آخر 4 أرقام فقط، بالترتيب من اليسار.',size:4,error:'اكتب آخر 4 أرقام من رقم الجوال.',ok:v=>/^\d{4}$/.test(v)},
+ count:{icon:'people',hint:'كل المسجلين، ومعهم رب الأسرة.',size:0,error:'اختر عدد أفراد الأسرة.',ok:v=>+v>=1}
+};
+function questionKind(q){return QUESTION_KINDS[q.kind]?q.kind:/سنة ميلاد/.test(q.label)?'year':/أربعة أرقام/.test(q.label)?'last4':/عدد أفراد/.test(q.label)?'count':''}
+function questionMarkup(q){
+ const kind=questionKind(q),k=QUESTION_KINDS[kind],key=esc(q.key);
+ const input=`<input id="${key}" data-answer-key="${key}" data-kind="${kind}" dir="ltr" inputmode="numeric" autocomplete="off" required maxlength="12" aria-describedby="${key}-hint" placeholder="${k?'':'أدخل الإجابة'}">`;
+ const body=!k?input:k.size?`<div class="digits">${input}${'<span aria-hidden="true"></span>'.repeat(k.size)}</div>`:`<div class="stepper"><button type="button" data-count="1" aria-label="زيادة العدد">+</button>${input}<button type="button" data-count="-1" aria-label="إنقاص العدد">−</button></div>`;
+ return `<div class="field full question"><div class="question-head"><i aria-hidden="true"><svg class="pi" focusable="false"><use href="#i-${k?.icon||'question'}"/></svg></i><label for="${key}">${esc(q.label)}</label></div>${body}<small class="sub" id="${key}-hint">${k?.hint||'اكتبها كما هي مسجلة في الكشف.'}</small><small class="field-error" role="alert"></small></div>`;
+}
+const answerInputs=()=>[...document.querySelectorAll('[data-answer-key]')];
+const answerReady=el=>{const v=el.value.trim(),k=QUESTION_KINDS[el.dataset.kind];return k?k.ok(v):!!v};
+function cleanAnswer(el,v){
+ const kind=el.dataset.kind,d=v.replace(/\D/g,'');
+ if(kind==='year')return d.length>4?(v.match(/(19|20)\d{2}/)?.[0]||d.slice(0,4)):d; /* تاريخ كامل ملصوق: نأخذ السنة */
+ if(kind==='last4')return d.length>4?d.slice(el.value.length>5?-4:0).slice(0,4):d; /* رقم كامل ملصوق: نأخذ آخره */
+ return kind==='count'?d.replace(/^0+/,'').slice(0,2):v;
+}
+/* فحص شكل الإجابة هنا قبل الإرسال، حتى لا تضيع محاولة بسبب رقم ناقص. */
+function answersComplete(){
+ const bad=answerInputs().filter(el=>{const ok=answerReady(el),f=el.closest('.field');f.classList.toggle('is-invalid',!ok);f.querySelector('.field-error').textContent=ok?'':QUESTION_KINDS[el.dataset.kind]?.error||'اكتب الإجابة.';return !ok});
+ bad[0]?.focus();return !bad.length;
+}
+$('challengeQuestions').addEventListener('click',e=>{const b=e.target.closest('[data-count]');if(!b)return;const el=b.parentElement.querySelector('input');el.value=Math.max(1,Math.min(40,(+el.value||0)+Number(b.dataset.count)));el.dispatchEvent(new Event('input',{bubbles:true}))});
 /* مشهد الدخول: نجمة تضيء مع كل رقم من الهوية (9 أرقام)، وتضيء الخيمة مع كل إجابة. */
 const latinDigits=v=>v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 function paintGate(){
- const gate=$('portalGate'),two=gate.dataset.step==='2',n=Math.min(9,$('familyId').value.replace(/\D/g,'').length),answers=[...document.querySelectorAll('[data-answer-key]')];
+ const gate=$('portalGate'),two=gate.dataset.step==='2',n=Math.min(9,$('familyId').value.replace(/\D/g,'').length),answers=answerInputs(),done=answers.filter(answerReady).length;
  [...$('gateStars').children].forEach((s,i)=>s.classList.toggle('on',two||i<n));
  $('idCount').textContent=n===9?'✓':n?n+'/9':'';gate.classList.toggle('id-ready',two||n===9);
- answers.forEach(a=>a.closest('.field').classList.toggle('filled',!!a.value.trim()));
- gate.style.setProperty('--lit',two?.3+.7*answers.filter(a=>a.value.trim()).length/(answers.length||1):n/9*.15);
+ answers.forEach(a=>{a.closest('.field').classList.toggle('filled',answerReady(a));a.parentElement.querySelectorAll('.digits span').forEach((s,i)=>{s.textContent=a.value[i]||'';s.classList.toggle('next',i===Math.min(a.value.length,3))})});
+ $('challengeForm').classList.toggle('ready',answers.length>0&&done===answers.length);
+ gate.style.setProperty('--lit',two?.3+.7*done/(answers.length||1):n/9*.15);
 }
 $('portalGate').addEventListener('input',e=>{
  const el=e.target;if(!el.matches('#familyId,[data-answer-key]'))return;
- const clean=el.id==='familyId'?latinDigits(el.value).replace(/\s+/g,''):latinDigits(el.value);
+ const clean=el.id==='familyId'?latinDigits(el.value).replace(/\s+/g,''):cleanAnswer(el,latinDigits(el.value));
  if(clean!==el.value){const at=el.selectionStart-(el.value.length-clean.length);el.value=clean;try{el.setSelectionRange(at,at)}catch(_){}}
- if($('lookupMsg').classList.contains('err')&&el.closest('.is-invalid')){el.closest('.is-invalid').classList.remove('is-invalid')}
+ const field=el.closest('.is-invalid');if(field){field.classList.remove('is-invalid');const note=field.querySelector('.field-error');if(note)note.textContent=''}
  paintGate();
+ /* بعد اكتمال الخانات الأربع ننتقل وحدنا إلى السؤال التالي غير المجاب. */
+ if(el.parentElement.className==='digits'&&el.value.length===4&&answerReady(el)&&e.isTrusted){const next=answerInputs().find(a=>!answerReady(a));next?next.focus():$('verifyBtn').focus()}
 });
 function backToIdStep(){activeChallengeId='';$('challengeForm').classList.add('hidden');$('challengeQuestions').innerHTML='';$('lookupForm').classList.remove('hidden');gateStep(1)}
 function hideLoginHelp(){$('loginHelp').hidden=true;document.querySelectorAll('.gate-card .is-invalid').forEach(f=>f.classList.remove('is-invalid'))}
@@ -748,8 +781,8 @@ function loginFailed(err,stage){
  $('loginHelpLink').href='https://wa.me/'+LOGIN_SUPPORT_WHATSAPP+'?text='+encodeURIComponent(message);
  $('loginHelp').hidden=false;
 }
-$('lookupForm').addEventListener('submit',async e=>{e.preventDefault();hideLoginHelp();$('lookupBtn').disabled=true;$('lookupBtn').classList.add('is-loading');hideMsg('lookupMsg');$('familyResult').className='result';$('challengeForm').classList.add('hidden');verifiedFamily=null;supportSessionToken='';try{const b=await api('/support/challenge',{familyId:$('familyId').value.trim()});activeChallengeId=b.challengeId;$('lookupForm').classList.add('hidden');$('challengeQuestions').innerHTML=(b.questions||[]).map(q=>`<div class="field full"><label for="${esc(q.key)}">${esc(q.label)}</label><input id="${esc(q.key)}" data-answer-key="${esc(q.key)}" inputmode="numeric" autocomplete="off" required maxlength="12" placeholder="أدخل الإجابة"></div>`).join('');$('challengeForm').classList.remove('hidden');gateStep(2);$('challengeQuestions').querySelector('input')?.focus();}catch(err){$('lookupForm').classList.remove('hidden');loginFailed(err,'id')}finally{$('lookupBtn').disabled=false;$('lookupBtn').classList.remove('is-loading')}});
-$('challengeForm').addEventListener('submit',async e=>{e.preventDefault();hideLoginHelp();let stage='verify';$('verifyBtn').disabled=true;$('verifyBtn').classList.add('is-loading');hideMsg('lookupMsg');try{const answers={};document.querySelectorAll('[data-answer-key]').forEach(el=>answers[el.dataset.answerKey]=el.value.trim());const v=await api('/support/verify',{challengeId:activeChallengeId,answers});stage='load';supportSessionToken=v.sessionToken;localStorage.setItem(SUPPORT_SESSION_KEY,supportSessionToken);const b=await api('/support/lookup',{});verifiedFamily={...b.family,familyId:$('familyId').value.trim(),phone:b.family.fields?.['رقم الجوال']||b.family.members?.[0]?.['رقم الجوال']||''};loadReadNotifications();renderFamily(b.family);$('challengeForm').classList.add('hidden');$('requestType').dispatchEvent(new Event('change'));await showVerificationSuccess(b.family.name||b.family.fields?.['اسم رب الأسرة']);unlockPortal();await ensureWhatsappContact();familyNotificationSnapshot=new Map();notificationsInitialized=false;portalNotices.length=0;familyRequests=[];renderNotifications();startFamilyNotificationLiveUpdates();}catch(err){supportSessionToken='';verifiedFamily=null;resetCorrectionEditor();try{localStorage.removeItem(SUPPORT_SESSION_KEY)}catch(e){}loginFailed(err,stage);
+$('lookupForm').addEventListener('submit',async e=>{e.preventDefault();hideLoginHelp();$('lookupBtn').disabled=true;$('lookupBtn').classList.add('is-loading');hideMsg('lookupMsg');$('familyResult').className='result';$('challengeForm').classList.add('hidden');verifiedFamily=null;supportSessionToken='';try{const b=await api('/support/challenge',{familyId:$('familyId').value.trim()});activeChallengeId=b.challengeId;$('lookupForm').classList.add('hidden');$('challengeQuestions').innerHTML=(b.questions||[]).map(questionMarkup).join('');$('challengeForm').classList.remove('hidden');gateStep(2);$('challengeQuestions').querySelector('input')?.focus();}catch(err){$('lookupForm').classList.remove('hidden');loginFailed(err,'id')}finally{$('lookupBtn').disabled=false;$('lookupBtn').classList.remove('is-loading')}});
+$('challengeForm').addEventListener('submit',async e=>{e.preventDefault();hideLoginHelp();if(!answersComplete())return;let stage='verify';$('verifyBtn').disabled=true;$('verifyBtn').classList.add('is-loading');hideMsg('lookupMsg');try{const answers={};document.querySelectorAll('[data-answer-key]').forEach(el=>answers[el.dataset.answerKey]=el.value.trim());const v=await api('/support/verify',{challengeId:activeChallengeId,answers});stage='load';supportSessionToken=v.sessionToken;localStorage.setItem(SUPPORT_SESSION_KEY,supportSessionToken);const b=await api('/support/lookup',{});verifiedFamily={...b.family,familyId:$('familyId').value.trim(),phone:b.family.fields?.['رقم الجوال']||b.family.members?.[0]?.['رقم الجوال']||''};loadReadNotifications();loadResidentFund({silent:true});renderFamily(b.family);$('challengeForm').classList.add('hidden');$('requestType').dispatchEvent(new Event('change'));await showVerificationSuccess(b.family.name||b.family.fields?.['اسم رب الأسرة']);unlockPortal();await ensureWhatsappContact();familyNotificationSnapshot=new Map();notificationsInitialized=false;portalNotices.length=0;familyRequests=[];renderNotifications();startFamilyNotificationLiveUpdates();}catch(err){supportSessionToken='';verifiedFamily=null;resetCorrectionEditor();try{localStorage.removeItem(SUPPORT_SESSION_KEY)}catch(e){}loginFailed(err,stage);
  // انتهت الأسئلة أو توقفت المحاولة: لا فائدة من إعادة الإجابة عليها، نعود لرقم الهوية ونبقي الخطأ ظاهرًا.
  if(stage==='verify'&&([410,429].includes(err.status)||/انتهت هذه المحاولة|إيقاف التحقق/.test(err.message)))backToIdStep();}finally{$('verifyBtn').disabled=false;$('verifyBtn').classList.remove('is-loading')}});
 $('restartBtn').addEventListener('click',()=>{hideLoginHelp();activeChallengeId='';supportSessionToken='';verifiedFamily=null;resetCorrectionEditor();backToIdStep();hideMsg('lookupMsg');$('familyResult').className='result'});
@@ -823,7 +856,7 @@ function showSessionRetry(){ $('sessionBootTitle').textContent='تعذر الا�
 async function restoreSupportSession(){
  let saved='';try{saved=localStorage.getItem(SUPPORT_SESSION_KEY)||''}catch(e){}
  if(!saved){finishSessionCheck();return false;}
- supportSessionToken=saved;
+ supportSessionToken=saved;loadResidentFund({silent:true});
  try{
   const b=await api('/support/lookup',{});
   verifiedFamily={...b.family,familyId:b.family.fields?.['رقم هوية الأسرة']||'',phone:b.family.fields?.['رقم الجوال']||b.family.members?.[0]?.['رقم الجوال']||''};loadReadNotifications();
