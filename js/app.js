@@ -677,7 +677,6 @@ function loginFailed(err,stage){
  lines.push('▪️ الوقت: '+new Intl.DateTimeFormat('ar-EG-u-nu-latn',{timeZone:'Asia/Gaza',dateStyle:'medium',timeStyle:'short'}).format(new Date()));
  const message=lines.join('\n');
  msg('lookupMsg',text);
- $('loginHelpText').textContent=message;
  $('loginHelpLink').href='https://wa.me/'+LOGIN_SUPPORT_WHATSAPP+'?text='+encodeURIComponent(message);
  $('loginHelp').hidden=false;
 }

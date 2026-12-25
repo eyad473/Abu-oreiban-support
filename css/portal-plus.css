@@ -66,10 +66,7 @@ html[data-theme="dark"] .offline-data-bar{background:#3a2f12;color:#f6e2a8;borde
 .login-help-btn:hover{background:#0c6640}.login-help-btn:active{transform:scale(.985)}
 .login-help-btn:focus-visible{outline:3px solid #0f7a4d;outline-offset:3px}
 .login-help-btn svg{width:30px;height:30px;flex:0 0 30px}
-.login-help-btn b{display:block;font-size:var(--fs-sm,14px);line-height:1.6}
-.login-help-btn small{display:block;font-size:13px;opacity:.92;direction:ltr;unicode-bidi:isolate;text-align:right}
-.login-help summary{display:flex;align-items:center;min-height:44px;font-size:13px;font-weight:700;color:var(--success);cursor:pointer}
-.login-help pre{margin:0 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-size:13px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.login-help-btn b{display:block;font-size:var(--fs-base,16px);line-height:1.6}
 .login-help .login-help-note{font-size:12.5px;color:var(--text-muted)}
 @keyframes login-help-in{from{opacity:0;transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){.login-help{animation:none}.login-help-btn{transition:none}}

@@ -41,9 +41,9 @@ const lookup = async (page, id = '900000001') => { await page.fill('#familyId', 
 const message = async page => {
   const url = new URL(await page.getAttribute('#loginHelpLink', 'href'));
   assert.equal(url.origin + url.pathname, 'https://wa.me/972567392571');
-  const text = url.searchParams.get('text');
-  assert.equal(await page.textContent('#loginHelpText'), text, 'the preview is exactly what is sent');
-  return text;
+  const shown = await page.innerText('#loginHelp');
+  assert.ok(!/\d{3}/.test(shown) && !shown.includes('تفاصيل المشكلة'), 'neither the number nor the message is shown on the page');
+  return url.searchParams.get('text');
 };
 
 test('an ID error opens the support card with the on-screen error', async () => {
@@ -65,7 +65,7 @@ test('wrong answers: questions and attempts are sent, answers never', async () =
   await page.fill('#q1', '1987'); await page.fill('#q2', '7654');
   for (const n of [1, 2]) {
     await page.click('#verifyBtn');
-    await page.waitForFunction(n => document.getElementById('loginHelpText').textContent.includes('غير الصحيحة: ' + n) && !document.getElementById('loginHelp').hidden, n);
+    await page.waitForFunction(n => decodeURIComponent(document.getElementById('loginHelpLink').href).includes('غير الصحيحة: ' + n) && !document.getElementById('loginHelp').hidden, n);
   }
   const text = await message(page);
   for (const part of [error, QUESTIONS.questions[0].label, QUESTIONS.questions[1].label, 'أسئلة التحقق']) assert.ok(text.includes(part), part);
