@@ -22,9 +22,9 @@
   if(!nav||!indicator)return;
   var active=nav.querySelector('button.active');
   if(!active||!active.offsetWidth){nav.classList.remove('has-indicator');return}
-  var mobile=window.matchMedia('(max-width:700px)').matches;
+  var mobile=window.matchMedia('(max-width:899px)').matches;
   var w=active.offsetWidth,h=active.offsetHeight,x=active.offsetLeft,y=active.offsetTop;
-  if(mobile){var iw=Math.min(56,w-8),ih=32;x=x+(w-iw)/2;y=y+6;w=iw;h=ih}
+  if(mobile){var iw=Math.min(56,w-8),ih=32;x=x+(w-iw)/2;y=y+7;w=iw;h=ih}
   if(instant||!motionOK())nav.classList.add('ind-instant');
   nav.style.setProperty('--ind-w',w+'px');nav.style.setProperty('--ind-h',h+'px');
   nav.style.setProperty('--ind-x',x+'px');nav.style.setProperty('--ind-y',y+'px');
@@ -36,7 +36,7 @@
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){placeIndicator(true)});
 
  /* ---------- Tab transitions ---------- */
- var bar=document.createElement('div');bar.className='page-bar';bar.setAttribute('aria-hidden','true');document.body.appendChild(bar);
+ var bar=null;
  var entering=false;
  function currentTab(){var b=document.querySelector('.nav button.active');return b?b.dataset.tab:null}
  if(typeof window.tab==='function'){

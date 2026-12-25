@@ -30,6 +30,7 @@
   var info=typeof statusInfo==='function'?statusInfo(status):{cls:'follow'};
   var steps=['تم الإرسال','قيد المتابعة','تم الرد','مكتمل'],cur=1,cls='',last='مكتمل';
   if(info.cls==='replied')cur=2;
+  else if(info.cls==='closed'){cur=3;last=info.label;cls=' is-final'}
   else if(info.cls==='done'){cur=3;cls=' is-final'}
   else if(info.cls==='rejected'){cur=3;last='مرفوض';cls=' is-final is-rejected'}
   steps[3]=last;
@@ -114,7 +115,7 @@
    if(!validateStep(2)){e.preventDefault();e.stopImmediatePropagation();setStep(2,true)}
   },true);
   form.addEventListener('reset',function(){
-   clearDraft();
+   if(!window.__keepRequestDraft)clearDraft();
    setTimeout(function(){['subject','message','requestedChanges'].forEach(function(id){var f=byId(id).closest('.field');f.classList.remove('is-invalid','is-valid');byId(id+'Error').textContent='';byId(id).removeAttribute('aria-invalid')});syncTiles();setStep(1,false)},0);
   });
 

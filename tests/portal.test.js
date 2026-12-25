@@ -130,7 +130,7 @@ test('tabs switch panels and the indicator follows the active tab', async () => 
       assert.ok(diff < 2, `indicator centred on ${name} (${diff}px)`);
     }
     const position = await page.evaluate(() => getComputedStyle(document.querySelector('.nav')).position);
-    assert.equal(position, viewport.width <= 700 ? 'fixed' : 'relative');
+    assert.equal(position, viewport.width < 900 ? 'fixed' : 'sticky');
     assert.deepEqual(errors, []);
     await context.close();
   }

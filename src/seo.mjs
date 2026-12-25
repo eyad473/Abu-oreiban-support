@@ -29,11 +29,11 @@ export const DEFAULT_ORIGIN = 'https://abu-oreiban-support.eyad2000515.workers.d
 /* الصفحات العامة الوحيدة التي تُفهرس وتظهر في sitemap.xml.
    عند تعديل محتوى صفحة حدّث تاريخ lastmod الخاص بها. */
 export const PUBLIC_PAGES = [
-  { path: '/', file: '/index.html', lastmod: '2026-12-10', changefreq: 'weekly', priority: '1.0' },
-  { path: '/about', file: '/about.html', lastmod: '2026-12-10', changefreq: 'monthly', priority: '0.8' },
-  { path: '/support', file: '/support.html', lastmod: '2026-12-10', changefreq: 'monthly', priority: '0.8' },
-  { path: '/faq', file: '/faq.html', lastmod: '2026-12-10', changefreq: 'monthly', priority: '0.7' },
-  { path: '/privacy', file: '/privacy.html', lastmod: '2026-12-10', changefreq: 'yearly', priority: '0.4' },
+  { path: '/', file: '/index.html', lastmod: '2026-12-25', changefreq: 'weekly', priority: '1.0' },
+  { path: '/about', file: '/about.html', lastmod: '2026-12-25', changefreq: 'monthly', priority: '0.8' },
+  { path: '/support', file: '/support.html', lastmod: '2026-12-25', changefreq: 'monthly', priority: '0.8' },
+  { path: '/faq', file: '/faq.html', lastmod: '2026-12-25', changefreq: 'monthly', priority: '0.7' },
+  { path: '/privacy', file: '/privacy.html', lastmod: '2026-12-25', changefreq: 'yearly', priority: '0.4' },
 ];
 
 /* مسارات لا يجوز فهرستها أبداً (حتى لو أُضيفت مستقبلاً إلى هذا الموقع). */

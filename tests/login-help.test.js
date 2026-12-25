@@ -101,3 +101,17 @@ test('the link opens WhatsApp in a new tab', async () => {
   assert.match(popup.url(), /^https:\/\/wa\.me\/972567392571\?text=/);
   await context.close();
 });
+
+test('expired questions return to the ID step with the reason and support card', async () => {
+  const error = 'انتهت صلاحية الأسئلة. ابدأ من جديد.';
+  const { page, context } = await open({ '/support/challenge': [200, QUESTIONS], '/support/verify': [410, { ok: false, error }] });
+  await lookup(page);
+  await page.fill('#q1', '1987'); await page.fill('#q2', '5');
+  await page.click('#verifyBtn');
+  await page.waitForSelector('#lookupForm:visible');
+  assert.equal(await page.textContent('#gateStep'), 'الخطوة 1 من 2');
+  assert.ok(await page.isVisible('#lookupMsg'));
+  assert.equal(await page.textContent('#lookupMsg'), error);
+  assert.ok(await page.isVisible('#loginHelp'));
+  await context.close();
+});

@@ -1,7 +1,7 @@
 /*
- * Builds the minified files the pages load (npm run build), after `npm run build:dark`.
+ * Builds the minified files the pages load (npm run build).
  *
- *   dist/portal.css  fonts + base + motion + interactive + dark-theme + design-system (in that order)
+ *   dist/portal.css  fonts + design-system + portal (in that order)
  *   dist/pages.css   fonts + design-system + pages   (about, support, faq, privacy, 404)
  *   dist/*.js        each script minified on its own (they share globals, so they stay separate)
  *
@@ -19,7 +19,7 @@ const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 10);
 mkdirSync(root + 'dist', { recursive: true });
 
 const bundles = {
-  'dist/portal.css': ['css/fonts.css', 'css/base.css', 'css/motion.css', 'css/interactive.css', 'css/dark-theme.css', 'css/design-system.css', 'css/portal-plus.css'],
+  'dist/portal.css': ['css/fonts.css', 'css/design-system.css', 'css/portal.css'],
   'dist/pages.css': ['css/fonts.css', 'css/design-system.css', 'css/pages.css'],
 };
 const scripts = ['js/offline-vault.js', 'js/app.js', 'js/motion.js', 'js/interactive.js', 'js/portal-plus.js', 'js/theme.js'];

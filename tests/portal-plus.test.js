@@ -155,8 +155,8 @@ test('devices: lists the family sessions and signs out the others', async () => 
   await page.waitForSelector('.device-list li');
   assert.equal(await page.locator('.device-list li').count(), 2);
   assert.match(await page.textContent('.device-list'), /هذا الجهاز/);
-  page.once('dialog', d => d.accept());
   await page.click('[data-revoke="others"]');
+  await page.click('.ui-dialog [data-ok]');
   await page.waitForTimeout(400);
   assert.equal(calls.find(c => c.path === '/support/devices/revoke').body.id, 'others');
   assert.deepEqual(errors, []);
@@ -183,6 +183,7 @@ test('offline: family data, requests and aid open from the encrypted copy on the
   assert.match(await page.textContent('#tab-aid'), /مياه/);
   // Sign-out erases the copy.
   setApiDown(false);
+  await page.click('#toggleAccess');
   await page.click('#logoutBtn');
   await page.waitForTimeout(500);
   const left = await page.evaluate(() => new Promise(res => { const r = indexedDB.open('abuOreibanVault'); r.onsuccess = () => { const t = r.result.transaction('kv').objectStore('kv').count(); t.onsuccess = () => res(t.result); }; }));
@@ -198,7 +199,7 @@ test('reading preferences are remembered on the device', async () => {
   await page.reload();
   await page.waitForSelector('#portalMain:not(.hidden)');
   assert.ok(await page.evaluate(() => document.body.classList.contains('high-contrast')));
-  assert.equal(await page.evaluate(() => document.body.style.fontSize), '18px');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontSize), '18px');
   await context.close();
 });
 

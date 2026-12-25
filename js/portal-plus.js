@@ -32,14 +32,14 @@ async function loadSavedRequests(){
 }
 
 /* ================= 2. Conversation on a request ================= */
-const CLOSED=/تم\s*الحل|مرفوض/;
+const CLOSED=/تم\s*الحل|مرفوض|مغلق|ملغي|ملغى/;
 const replyDrafts=new Map();   // ticket → text being written (survives list refreshes)
 const replyFiles=new Map();    // ticket → File[]
 const ownReplies=new Set();
 window.__ownReplyTickets=ownReplies;
 const ALLOWED_FILES=new Set(['image/jpeg','image/png','image/webp','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
 
-function filesLine(files){return files&&files.length?`<small class="thread-files">📎 ${files.map(f=>esc(f.name)).join('، ')}</small>`:''}
+function filesLine(files){return files&&files.length?`<small class="thread-files">مرفقات: ${files.map(f=>esc(f.name)).join('، ')}</small>`:''}
 function threadMarkup(x){
  const msgs=Array.isArray(x.messages)?x.messages.slice():[];
  if(!msgs.some(m=>m.author==='staff')&&String(x.staffReply||'').trim())msgs.push({author:'staff',body:x.staffReply,createdAt:x.repliedAt||x.updatedAt});
@@ -57,16 +57,18 @@ window.requestDetailExtras=x=>threadMarkup(x)+replyBoxMarkup(x);
 
 const list=$('notificationList');
 list.addEventListener('input',e=>{const f=e.target.closest('.thread-reply');if(f&&e.target.tagName==='TEXTAREA')replyDrafts.set(f.dataset.replyTicket,e.target.value)});
-list.addEventListener('change',e=>{
+list.addEventListener('change',async e=>{
  const f=e.target.closest('.thread-reply');if(!f||e.target.type!=='file')return;
  const ticket=f.dataset.replyTicket;const files=replyFiles.get(ticket)||[];const out=f.querySelector('.message');
- for(const file of Array.from(e.target.files||[])){
+ const picked=Array.from(e.target.files||[]);e.target.value='';
+ for(const original of picked){
+  const file=await fitFile(original);
   if(files.length>=3){out.textContent='الحد الأقصى ثلاثة ملفات.';out.className='message show err';break}
   if(!ALLOWED_FILES.has(file.type)){out.textContent='نوع الملف غير مسموح: '+file.name;out.className='message show err';continue}
   if(file.size>512*1024){out.textContent='حجم الملف أكبر من 512 كيلوبايت: '+file.name;out.className='message show err';continue}
   files.push(file);
  }
- e.target.value='';replyFiles.set(ticket,files);
+ replyFiles.set(ticket,files);if(!f.isConnected){renderNotifications();return}
  f.querySelector('.thread-reply-files').innerHTML=files.map((x,i)=>`<span>${esc(x.name)} <button type="button" data-reply-remove="${i}" aria-label="حذف ${esc(x.name)}">×</button></span>`).join('');
 });
 list.addEventListener('click',e=>{
@@ -148,15 +150,15 @@ async function loadDevices(){
  devList.innerHTML=window.skeletonMarkup?skeletonMarkup('جارٍ تحميل الأجهزة…',2,'row'):'جارٍ التحميل…';
  try{
   const r=await realFetch(API+'/support/devices',{headers:{'X-Support-Session':supportSessionToken},cache:'no-store'});const b=await r.json();
-  if(!r.ok||!b.ok)throw Error(b.error||'تعذر تحميل الأجهزة');
+  if(!r.ok||!b.ok||!Array.isArray(b.items))throw Error();
   const others=b.items.filter(x=>!x.current).length;
-  devList.innerHTML='<ul class="device-list">'+b.items.map(d=>`<li><span class="device-ico" aria-hidden="true">${/Android|iOS/.test(d.device)?'📱':'💻'}</span><div><b>${esc(d.device)}${d.current?' <span class="pill">هذا الجهاز</span>':''}</b><small>آخر استخدام: ${esc(fmtDate(d.lastSeen))}</small></div>${d.current?'':`<button type="button" class="btn secondary" data-revoke="${esc(d.id)}">إخراج</button>`}</li>`).join('')+'</ul>'+(others?`<button type="button" class="btn secondary" data-revoke="others">تسجيل الخروج من كل الأجهزة الأخرى (${others})</button>`:'<p class="sub">لا توجد أجهزة أخرى مسجلة الدخول بحساب أسرتك.</p>');
- }catch(e){devList.innerHTML=`<p class="sub">${esc(e.message)}</p>`}
+  devList.innerHTML='<ul class="device-list">'+b.items.map(d=>`<li><span class="device-ico" aria-hidden="true"><svg class="pi" focusable="false"><use href="#i-device"/></svg></span><div><b>${esc(d.device)}${d.current?' <span class="pill">هذا الجهاز</span>':''}</b><small>آخر استخدام: ${esc(fmtDate(d.lastSeen))}</small></div>${d.current?'':`<button type="button" class="btn secondary" data-revoke="${esc(d.id)}">إخراج</button>`}</li>`).join('')+'</ul>'+(others?`<button type="button" class="btn secondary" data-revoke="others">تسجيل الخروج من كل الأجهزة الأخرى (${others})</button>`:'<p class="sub">لا توجد أجهزة أخرى مسجلة الدخول بحساب أسرتك.</p>');
+ }catch(e){devList.innerHTML='<p class="sub">تعذر تحميل قائمة الأجهزة الآن. حاول لاحقًا.</p>'}
 }
 if(devList)devList.addEventListener('click',async e=>{
  const b=e.target.closest('[data-revoke]');if(!b)return;
  const all=b.dataset.revoke==='others';
- if(!confirm(all?'سيتم تسجيل الخروج من كل الأجهزة الأخرى. متابعة؟':'سيتم تسجيل الخروج من هذا الجهاز. متابعة؟'))return;
+ if(!await uiConfirm(all?'سيتم تسجيل الخروج من كل الأجهزة الأخرى. متابعة؟':'سيتم تسجيل الخروج من هذا الجهاز. متابعة؟',{ok:'تسجيل الخروج',cancel:'إلغاء'}))return;
  b.disabled=true;
  try{await api('/support/devices/revoke',{id:b.dataset.revoke});toast('تم تسجيل الخروج من الجهاز','ok');loadDevices()}
  catch(err){toast(err.message||'تعذر تنفيذ الطلب','err');b.disabled=false}
@@ -197,12 +199,12 @@ function onSession(){
  const want=new URLSearchParams(location.search).get('tab');
  if(want&&['home','data','aid','request','notifications'].includes(want)){
   tab(want);if(want==='notifications')refreshFamilyNotifications();
-  history.replaceState(null,'',location.pathname);
+  history.replaceState(history.state,'',location.pathname);
  }
 }
 const header=$('portalHeader');
 new MutationObserver(()=>{if(!header.classList.contains('hidden'))onSession()}).observe(header,{attributes:true,attributeFilter:['class']});
-$('logoutBtn').addEventListener('click',()=>{lastToken='';Vault.clear();tellApp({type:'logout'});setOffline(0);replyDrafts.clear();replyFiles.clear()});
+document.addEventListener('portal:closed',()=>{lastToken='';Vault.clear();tellApp({type:'logout'});setOffline(0);replyDrafts.clear();replyFiles.clear()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&supportSessionToken&&$('tab-data')&&!$('tab-data').classList.contains('hidden'))loadDevices()});
 document.querySelector('[data-tab="data"]')?.addEventListener('click',()=>loadDevices());
 installBanner();

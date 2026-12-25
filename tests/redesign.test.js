@@ -1,0 +1,179 @@
+/* Behaviour added with the redesigned portal. Mocked API, fictional data. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript' };
+const KEY = 'abuOreibanSupportSessionV2';
+const now = Date.now();
+const FAMILY = { name: 'أسرة تجريبية', count: 2, whatsappNumber: '+970500000000', fields: { 'رقم هوية الأسرة': '100000001' },
+  members: [{ 'اسم الفرد': 'رب أسرة', 'صلة القرابة': 'رب الأسرة', 'رقم الهوية': '100000001', 'تاريخ الميلاد': '1980-01-01' }, { 'اسم الفرد': 'فرد ثان', 'صلة القرابة': 'ابن', 'رقم الهوية': '100000002' }] };
+const REQUESTS = [{ ticketNo: '1', subject: 'مفتوح', requestType: 'شكوى', status: 'قيد المتابعة', message: 'نص', createdAt: now, updatedAt: now, messages: [] },
+  { ticketNo: '2', subject: 'منته', requestType: 'شكوى', status: 'مغلق', message: 'نص', createdAt: now - 9, updatedAt: now - 9, messages: [] }];
+let server, base, browser;
+test.before(async () => {
+  server = http.createServer((q, r) => {
+    let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
+    fs.readFile(path.join(ROOT, path.normalize(p)), (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' }); r.end(e ? '' : d); });
+  }).listen(0);
+  base = `http://localhost:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+test.after(async () => { await browser?.close(); server?.close(); });
+
+async function open(options = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...options });
+  const state = { expired: false, calls: [], requests: structuredClone(REQUESTS), errors: [] };
+  await context.route(/moood\.eyad2000515/, route => {
+    const p = new URL(route.request().url()).pathname, post = route.request().postData();
+    state.calls.push({ p, body: post ? JSON.parse(post) : null });
+    if (state.expired && p.startsWith('/support/')) return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'انتهت جلسة الدخول.' }) });
+    const body = p === '/support/lookup' ? { ok: true, family: FAMILY } : p === '/support/notifications' ? { ok: true, items: state.requests }
+      : p === '/support/submit' ? { ok: true, ticketNo: '9', message: 'تم' } : p === '/support/contact' ? { ok: true, whatsappNumber: '+970590000000' } : { ok: true, items: [] };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await context.addInitScript(k => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, 't'); sessionStorage.setItem('seeded', '1'); } }, KEY);
+  const page = await context.newPage();
+  page.on('pageerror', e => state.errors.push(e.message));
+  await page.goto(base);
+  await page.waitForSelector('#portalMain:not(.hidden)');
+  await page.waitForTimeout(400);
+  return { context, page, state };
+}
+
+test('the back button returns to the previous section instead of leaving the portal', async () => {
+  const { context, page, state } = await open();
+  await page.click('.nav [data-tab="data"]');
+  await page.click('.nav [data-tab="aid"]');
+  await page.goBack();
+  assert.ok(await page.isVisible('#tab-data'));
+  await page.goBack();
+  assert.ok(await page.isVisible('#tab-home'));
+  await page.goForward();
+  assert.ok(await page.isVisible('#tab-data'));
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});
+
+test('an expired session returns to sign-in, says why, and keeps the draft', async () => {
+  const { context, page, state } = await open();
+  await page.click('[data-quick-type="شكوى"]');
+  await page.fill('#subject', 'مسودة مهمة');
+  await page.waitForTimeout(700);
+  state.expired = true;
+  await page.evaluate(() => refreshFamilyNotifications());
+  await page.waitForSelector('#portalGate:not(.hidden)');
+  assert.match(await page.textContent('#lookupMsg'), /انتهت جلسة الدخول/);
+  assert.equal(await page.evaluate(k => localStorage.getItem(k), KEY), null);
+  assert.match(await page.evaluate(() => localStorage.getItem('abuOreibanRequestDraft') || ''), /مسودة مهمة/);
+  assert.equal(await page.textContent('#lookupForm') !== '', true);
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});
+
+test('a home shortcut opens the request form on its type', async () => {
+  const { context, page } = await open();
+  await page.click('[data-quick-type="طلب مساعدة"]');
+  await page.waitForSelector('.req-step[data-step="2"]:not(.hidden)');
+  assert.equal(await page.inputValue('#requestType'), 'طلب مساعدة');
+  await context.close();
+});
+
+test('a large phone photo is reduced on the device and sent', async () => {
+  const { context, page, state } = await open();
+  const png = Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1400; c.height = 1000; const x = c.getContext('2d'), d = x.createImageData(1400, 1000);
+    for (let i = 0; i < d.data.length; i++) d.data[i] = i % 4 === 3 ? 255 : (Math.sin(i / 900) * 90 + 128 + Math.random() * 40) | 0;
+    x.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  assert.ok(png.length > 512 * 1024, 'the test picture is over the limit');
+  await page.click('[data-quick-type="شكوى"]');
+  await page.fill('#subject', 'عنوان'); await page.fill('#message', 'تفاصيل');
+  await page.waitForTimeout(400);
+  await page.click('#reqNext');
+  await page.setInputFiles('#requestFiles', { name: 'IMG.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('.request-file-item');
+  await page.click('#submitBtn');
+  await page.waitForSelector('#ticketResult .ticket');
+  const [file] = state.calls.find(c => c.p === '/support/submit').body.attachments;
+  assert.equal(file.type, 'image/jpeg');
+  assert.ok(file.size > 0 && file.size <= 512 * 1024, String(file.size));
+  await context.close();
+});
+
+test('a closed request is shown as finished, not in progress', async () => {
+  const { context, page } = await open();
+  await page.click('.nav [data-tab="notifications"]');
+  const card = page.locator('.request-card', { hasText: 'منته' });
+  assert.equal(await card.locator('.req-track li.current').textContent(), 'مغلق');
+  await card.locator('[data-open-ticket]').click();
+  assert.equal(await card.locator('.thread-reply').count(), 0);
+  assert.match(await page.textContent('#requestTrackingSummary'), /طلبان، منها 1 مفتوحة/);
+  await context.close();
+});
+
+test('typing a reply keeps focus and cursor when the list changes', async () => {
+  const { context, page, state } = await open();
+  await page.click('.nav [data-tab="notifications"]');
+  await page.click('[data-open-ticket="1"]');
+  await page.fill('#reply-1', 'أكتب الآن');
+  await page.evaluate(() => document.getElementById('reply-1').setSelectionRange(3, 3));
+  state.requests[1].status = 'تم الحل';
+  await page.evaluate(() => refreshFamilyNotifications());
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.value, document.activeElement.selectionStart]), ['reply-1', 'أكتب الآن', 3]);
+  await context.close();
+});
+
+test('text size enlarges the whole interface, without sideways scrolling', async () => {
+  const { context, page } = await open({ viewport: { width: 360, height: 740 } });
+  const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.nav-label')).fontSize));
+  const before = await size();
+  await page.click('#toggleAccess'); await page.click('#fontLarger'); await page.click('#fontLarger'); await page.click('#closeAccess');
+  assert.ok(await size() > before * 1.2);
+  for (const t of ['home', 'data', 'request', 'aid', 'notifications']) {
+    await page.click(`.nav [data-tab="${t}"]`);
+    await page.waitForTimeout(350);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), t);
+  }
+  await context.close();
+});
+
+test('the family can change its WhatsApp number, or cancel', async () => {
+  const { context, page, state } = await open();
+  await page.click('.nav [data-tab="data"]');
+  await page.click('[data-edit-whatsapp]');
+  await page.click('#cancelWhatsappContact');
+  await page.waitForSelector('.whatsapp-dialog', { state: 'hidden' });
+  await page.click('[data-edit-whatsapp]');
+  await page.fill('#whatsappLocal', '0590000000');
+  await page.click('#saveWhatsappContact');
+  await page.waitForFunction(() => document.querySelector('.family-whatsapp').textContent.includes('970590000000'));
+  assert.equal(state.calls.find(c => c.p === '/support/contact').body.whatsappNumber, '+970590000000');
+  await context.close();
+});
+
+test('text contrast is at least 4.5:1 in both themes on every section', async () => {
+  for (const colorScheme of ['light', 'dark']) {
+    const { context, page } = await open({ colorScheme, reducedMotion: 'reduce' });
+    for (const t of ['home', 'data', 'request', 'aid', 'notifications']) {
+      await page.click(`.nav [data-tab="${t}"]`);
+      await page.waitForTimeout(150);
+      const bad = await page.evaluate(() => {
+        const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const rgba = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+        const lum = c => c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+        const bg = e => { for (; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 200) return c; } return [255, 255, 255, 255]; };
+        return [...document.querySelectorAll('body *')].filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.disabled && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => {
+          const a = lum(rgba(getComputedStyle(e).color)), b = lum(bg(e));
+          return [(Math.max(a, b) + .05) / (Math.min(a, b) + .05), e.className || e.id || e.tagName, e.textContent.trim().slice(0, 25)];
+        }).filter(x => x[0] < 4.5);
+      });
+      assert.deepEqual(bad, [], `${colorScheme} ${t}`);
+    }
+    await context.close();
+  }
+});
