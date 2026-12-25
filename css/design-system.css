@@ -1,32 +1,39 @@
 /* نظام التصميم: المصدر الوحيد للألوان والمقاسات في البوابة والصفحات العامة.
    المقاسات بوحدة rem، فتكبير الخط من الإعدادات يكبّر الواجهة كلها. */
 :root{
-  --brand-900:#0c2b3c; --brand-800:#103f52; --brand-700:#0f6470; --brand-600:#0f6470; --brand-500:#17817f;
-  --gold-400:#e6c57c; --gold-500:#c79f50;
-  --bg:#eef3f3; --surface:#ffffff; --surface-2:#f5f8f8; --surface-3:#e6eeee; --surface-raised:#ffffff;
-  --border:#d5e0e1; --border-strong:#b3c5c8;
-  --text-strong:#0c2b3c; --text:#21404e; --text-muted:#52697a; --text-subtle:#62778a; --on-brand:#ffffff;
-  --accent:#0f6470; --accent-ink:#0b5560; --accent-soft:#dcedec;
-  --success:#0b6b44; --success-soft:#e0f3e9; --warning:#7d5200; --warning-soft:#fdf0d3;
-  --danger:#a8261b; --danger-soft:#fce8e5; --info:#1c5490; --info-soft:#e4eefa; --whatsapp:#0f7a4d;
-  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:20px; --r-2xl:24px; --r-pill:999px;
-  --shadow-sm:0 1px 2px #0c2b3c14; --shadow-md:0 6px 20px #0c2b3c14; --shadow-lg:0 18px 50px #0c2b3c38;
-  --focus-ring:#b5780c; --ease-out:cubic-bezier(.22,.8,.36,1);
-  --tents:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='46' viewBox='0 0 220 46'%3E%3Cpath d='M-30 46 0 16l30 30zM22 46 62 5l40 41zM88 46l28-30 28 30zM128 46l34-37 34 37zM190 46l30-30 30 30z'/%3E%3C/svg%3E");
+  --brand-900:#102b46; --brand-800:#123e5a; --brand-700:#176b87; --brand-600:#176b78; --brand-500:#168b86;
+  --gold-400:#d8bd7b; --gold-500:#c9a86a;
+  --bg:#f4f7fa; --surface:#ffffff; --surface-2:#f7fafc; --surface-3:#eaf0f4; --surface-raised:#ffffff;
+  --border:#dce5ec; --border-strong:#c3d4df;
+  --text-strong:#102b46; --text:#2a4356; --text-muted:#566a7c; --text-subtle:#647688; --on-brand:#ffffff;
+  --accent:#176b78; --accent-ink:#13616d; --accent-soft:#e3f0f1;
+  --success:#087443; --success-soft:#e8f8ef; --warning:#7d5200; --warning-soft:#fff6df;
+  --danger:#b42318; --danger-soft:#fff0ef; --info:#1756a0; --info-soft:#eaf3ff; --whatsapp:#157a50;
+  /* ألوان المربعات: لون الأيقونة، والتعبئة الشفافة */
+  --c-teal:#0c7571; --c-teal-s:#168b861c; --c-blue:#2b62a6; --c-blue-s:#326db51a; --c-orange:#a1540f; --c-orange-s:#d9782620;
+  --c-green:#117050; --c-green-s:#16805e1c; --c-purple:#6b4bab; --c-purple-s:#7453b51c; --c-gold:#7d5a08; --c-gold-s:#e3b34a2e;
+  --grad-hero:linear-gradient(125deg,#176b78 0%,#123e5a 45%,#0d2238 100%);
+  --grad-btn:linear-gradient(110deg,#176b87,#157a76); --grad-dark:linear-gradient(135deg,#102b46,#18536d);
+  --r-sm:8px; --r-md:12px; --r-lg:14px; --r-xl:18px; --r-2xl:22px; --r-pill:999px;
+  --shadow-sm:0 4px 14px #173b5a0d; --shadow-md:0 10px 28px #173b5a17; --shadow-lg:0 22px 60px #061a2c40;
+  --focus-ring:#c08a25; --ease-out:cubic-bezier(.22,.8,.36,1);
   color-scheme:light;
 }
 html[data-theme="dark"]{
-  --brand-900:#0a2331; --brand-800:#0e3546; --brand-700:#6cc5c4; --brand-600:#6cc5c4; --brand-500:#6cc5c4;
-  --bg:#09161d; --surface:#11222b; --surface-2:#0d1c24; --surface-3:#1b313c; --surface-raised:#162a34;
-  --border:#233c48; --border-strong:#38586a;
-  --text-strong:#edf4f5; --text:#d0dde1; --text-muted:#9cb0ba; --text-subtle:#8fa4af; --on-brand:#06252a;
-  --accent:#7ad0ce; --accent-ink:#8fdad8; --accent-soft:#17383f;
-  --success:#7bd8a8; --success-soft:#12321f; --warning:#efc56d; --warning-soft:#352a10;
-  --danger:#ff9e93; --danger-soft:#3a1a18; --info:#9cc6f5; --info-soft:#152c44; --whatsapp:#128a58;
-  --shadow-sm:none; --shadow-md:0 6px 20px #0005; --shadow-lg:0 18px 50px #000a; --focus-ring:#f0c566;
+  --brand-900:#0d2236; --brand-800:#103248; --brand-700:#1c6c86; --brand-600:#4fb3b0; --brand-500:#3fb3ad;
+  --bg:#0a1622; --surface:#111f2d; --surface-2:#0e1b28; --surface-3:#1a2c3d; --surface-raised:#152536;
+  --border:#22374a; --border-strong:#34526a;
+  --text-strong:#e8f0f6; --text:#d3dfe8; --text-muted:#9db0c0; --text-subtle:#91a5b6; --on-brand:#ffffff;
+  --accent:#1d7c84; --accent-ink:#7fd2cd; --accent-soft:#16343f;
+  --success:#5fd39a; --success-soft:#0f2a1f; --warning:#e9bf5b; --warning-soft:#2b2311;
+  --danger:#ff9a91; --danger-soft:#2e1516; --info:#8bbcf5; --info-soft:#13253b; --whatsapp:#157a50;
+  --c-teal:#62cfc9; --c-teal-s:#3fb3ad26; --c-blue:#8bbcf5; --c-blue-s:#5c93d826; --c-orange:#f0ab70; --c-orange-s:#d98a4024;
+  --c-green:#6fd3a8; --c-green-s:#3fae8024; --c-purple:#c0a9ef; --c-purple-s:#8d6cd028; --c-gold:#e9bf5b; --c-gold-s:#d29b2e1f;
+  --shadow-sm:0 4px 12px #0000003d; --shadow-md:0 10px 26px #00000052; --shadow-lg:0 22px 60px #00000080;
+  --focus-ring:#e2bd65;
   color-scheme:dark;
 }
-.pi{width:1.375rem;height:1.375rem;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pi{width:1.25rem;height:1.25rem;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 html[data-theme="dark"] .theme-icon-moon,html:not([data-theme="dark"]) .theme-icon-sun{display:none}
 :where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 ::selection{background:#17817f40}

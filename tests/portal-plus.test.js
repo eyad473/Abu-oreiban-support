@@ -199,7 +199,7 @@ test('reading preferences are remembered on the device', async () => {
   await page.reload();
   await page.waitForSelector('#portalMain:not(.hidden)');
   assert.ok(await page.evaluate(() => document.body.classList.contains('high-contrast')));
-  assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontSize), '18px');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize), '18px');
   await context.close();
 });
 

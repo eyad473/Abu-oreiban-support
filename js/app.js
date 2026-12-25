@@ -49,7 +49,7 @@ function statusMarkup(value){
  return `<span class="status-badge status-${st.cls}">${esc(st.label)}</span>`;
 }
 
-const TAB_TITLES={home:'الرئيسية',data:'بياناتي',aid:'مساعداتي',request:'طلب جديد',notifications:'طلباتي'};
+const TAB_TITLES={home:'الرئيسية',data:'بياناتي',aid:'مساعداتي',request:'إرسال طلب',notifications:'الإشعارات'};
 const PAGE_TITLE=document.title;
 let restoringTab=false;
 // كل قسم خطوة في سجل المتصفح: زر الرجوع يعيد إلى القسم السابق بدل الخروج من البوابة.
@@ -64,6 +64,7 @@ window.addEventListener('popstate',e=>{
  if(e.state.tab==='notifications')refreshFamilyNotifications();
 });
 function tab(name){
+ document.body.dataset.tab=name;
  rememberTab(name);
  if(name==='aid')aidLoad();
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.setAttribute('aria-current',b.dataset.tab===name?'page':'false')});
@@ -330,7 +331,7 @@ function renderNotifications(){
    const st=statusInfo(x.status);
    const ticket=String(x.ticketNo||'');const expanded=expandedTickets.has(ticket);
    const completed=isCompletedRequest(x.status);
-   return `<article class="request-card" data-notice-unread="${isRequestNotice(x)&&!readNotifications.has(requestNoticeKey(x))}" data-request-state="${completed?'completed':'pending'}"><div class="request-card-head"><b>${esc(x.subject||x.requestType||'طلب')}</b>${statusMarkup(x.status)}</div>${window.requestStepper?requestStepper(x.status):''}<p class="request-meta">${esc(x.requestType)} · رقم <b dir="ltr">${esc(x.ticketNo)}</b> · ${esc(dateTimeLabel(x.createdAt))}</p><div class="request-actions"><button type="button" class="btn secondary" data-open-ticket="${esc(x.ticketNo)}" aria-expanded="${expanded}" aria-label="${expanded?'إخفاء':'عرض'} تفاصيل الطلب ${esc(ticket)}">${expanded?'إخفاء التفاصيل':'عرض التفاصيل'}</button></div><div class="request-detail ${expanded?'':'hidden'}">${window.requestDetailExtras?requestDetailExtras(x):'<b>تفاصيل الطلب</b><div>'+esc(x.message||'لا توجد تفاصيل مسجلة')+'</div><b>حالة الطلب</b><div>'+esc(st.label)+'</div><b>رد إدارة المخيم</b><div>'+esc(String(x.staffReply||'لم يصدر رد من الإدارة حتى الآن.'))+'</div>'}<small class="request-updated">آخر تحديث: ${esc(dateTimeLabel(x.updatedAt||x.createdAt))}</small></div></article>`;
+   return `<article class="request-card" data-notice-unread="${isRequestNotice(x)&&!readNotifications.has(requestNoticeKey(x))}" data-request-state="${completed?'completed':'pending'}"><div class="request-card-head"><b>${esc(x.subject||x.requestType||'طلب')}</b>${statusMarkup(x.status)}</div>${window.requestStepper?requestStepper(x.status):''}<p class="request-meta"><b>رقم الطلب:</b> <span dir="ltr">${esc(x.ticketNo)}</span> · <b>النوع:</b> ${esc(x.requestType)}<br><small>تاريخ الإرسال: ${esc(dateTimeLabel(x.createdAt))}</small></p><div class="request-actions"><button type="button" class="btn secondary" data-open-ticket="${esc(x.ticketNo)}" aria-expanded="${expanded}" aria-label="${expanded?'إخفاء':'عرض'} تفاصيل الطلب ${esc(ticket)}">${expanded?'إخفاء التفاصيل':'عرض التفاصيل'}</button></div><div class="request-detail ${expanded?'':'hidden'}">${window.requestDetailExtras?requestDetailExtras(x):'<b>تفاصيل الطلب</b><div>'+esc(x.message||'لا توجد تفاصيل مسجلة')+'</div><b>حالة الطلب</b><div>'+esc(st.label)+'</div><b>رد إدارة المخيم</b><div>'+esc(String(x.staffReply||'لم يصدر رد من الإدارة حتى الآن.'))+'</div>'}<small class="request-updated">آخر تحديث: ${esc(dateTimeLabel(x.updatedAt||x.createdAt))}</small></div></article>`;
  }).join('');
  setListMarkup(list,(notices+requests)||(!notificationsInitialized&&supportSessionToken&&window.skeletonMarkup?skeletonMarkup('جارٍ تحميل طلباتك…',2,'row'):'<div class="notification-empty">لا توجد طلبات أو إشعارات حتى الآن. ستظهر هنا طلباتك وردود الإدارة.</div>'));
  applyNotificationFilters();
@@ -622,7 +623,7 @@ function renderFamily(f){
  const familyDetails=familyExtra.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
  const familyId=firstValue(fields,['رقم هوية الأسرة'])||String(f.familyId||$('familyId').value.trim());
  const phone=firstValue(fields,['رقم الجوال'])||firstValue(f.members?.[0],['رقم الجوال']);
- $('portalGreeting').textContent='أهلاً، '+familyName;$('homeFamilyCount').textContent=String(Number(f.count||f.members?.length||0));
+ $('portalGreeting').textContent='أهلاً بك، '+familyName;$('homeFamilyCount').textContent=String(Number(f.count||f.members?.length||0));
  cardPrivateFields={id:String(familyId||''),phone:String(phone||'')};$('digitalFamilyName').textContent=familyName;$('digitalFamilyId').textContent=String(familyId||'—');$('digitalFamilyCount').textContent=membersLabel(f.count||f.members?.length);$('digitalFamilyPhone').textContent=String(phone||'—');
  const memberList=[...(f.members||[])];
  const headMember=memberList.find(m=>/رب.?الأسرة/.test(firstValue(m,['صلة القرابة'])));
@@ -630,10 +631,10 @@ function renderFamily(f){
  const headHealth=healthMarkup(headData,familyName,'رب الأسرة');
  const spouseAndMembers=memberList.filter(m=>m!==headMember).map(m=>healthMarkup(m,firstValue(m,['اسم الفرد','الاسم','اسم الزوجة'])||'فرد الأسرة',firstValue(m,['صلة القرابة']))).join('');
  const healthContent=headHealth+spouseAndMembers;
- const healthSection=`<section class="panel health-section"><h2>الحالة الصحية</h2>${healthContent||'<p class="sub health-empty">لا توجد حالات صحية مسجلة لأسرتك.</p>'}</section>`;
+ const healthSection=`<section class="panel health-section"><div class="health-section-head"><span class="page-ico" aria-hidden="true"><svg class="pi" focusable="false"><use href="#i-cross"/></svg></span><div><h2>الحالة الصحية للأسرة</h2><p class="sub">الحالات المثبتة في السجل الرسمي.</p></div></div>${healthContent||'<p class="sub health-empty">لا توجد حالات صحية مسجلة لأسرتك.</p>'}</section>`;
  $('familyResult').className='result show';
  const chevron='<svg class="pi" aria-hidden="true" focusable="false"><use href="#i-down"/></svg>';
- $('familyResult').innerHTML=`<section class="panel members"><div class="panel-head"><h2>أفراد الأسرة</h2><span class="pill">${esc(membersLabel(f.count||f.members?.length))}</span></div>${[...(f.members||[])].sort((a,b)=>{const rank=x=>{const r=supportRelationRank(firstValue(x,['صلة القرابة']));return r};return rank(a)-rank(b)}).map((m,i)=>{
+ const members=`<section class="panel members"><div class="panel-head"><h2>أفراد الأسرة</h2><span class="pill">${esc(membersLabel(f.count||f.members?.length))}</span></div>${[...(f.members||[])].sort((a,b)=>{const rank=x=>{const r=supportRelationRank(firstValue(x,['صلة القرابة']));return r};return rank(a)-rank(b)}).map((m,i)=>{
   const rel=firstValue(m,['صلة القرابة']);
   const personName=firstValue(m,['اسم الفرد','الاسم','اسم رب الأسرة'])||(rel==='رب الأسرة'?familyName:'فرد الأسرة');
   const personId=firstValue(m,['رقم هوية الفرد','رقم الهوية','رقم هوية الأسرة']);
@@ -644,8 +645,9 @@ function renderFamily(f){
   const entries=Object.entries(m||{}).filter(([k,v])=>String(v??'').trim()!==''&&!/(اسم الفرد|الاسم|اسم رب الأسرة|صلة القرابة|رقم هوية الفرد|رقم الهوية|رقم هوية الأسرة|تاريخ الميلاد|سنة الميلاد|العمر|العمر التقريبي)/.test(k));
   const other=entries.filter(([k,v])=>memberFieldVisible(k,v,Object.entries(m||{}))).map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
   const initials=personName.trim().slice(0,1)||'؟';
-  return `<details class="member-card"${i===0?' open':''}><summary><span class="member-avatar" aria-hidden="true">${esc(initials)}</span><span class="member-title"><b>${esc(personName)}</b><small>${esc([rel,age].filter(Boolean).join('، '))}</small></span>${chevron}</summary><div class="kv">${fixedHtml||'<div class="member-empty">لا تتوفر بيانات الهوية أو الميلاد</div>'}${other}</div></details>`;
- }).join('')}</section>${healthSection}<section class="panel"><h2>السكن</h2><div class="kv housing-details">${housingDetails||'<div class="member-empty">لا تتوفر معلومات السكن في السجل حالياً</div>'}</div>${familyDetails?`<h3>بيانات الأسرة الإضافية</h3><div class="kv">${familyDetails}</div>`:''}</section>${familyWhatsappMarkup()}`;
+  return `<details class="member-card"${i===0?' open':''}><summary><span class="member-avatar" aria-hidden="true">${esc(initials)}</span><span class="member-title"><b>${esc(personName)}</b><small>${esc([rel,age].filter(Boolean).join('، '))}</small></span><span class="member-no" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${chevron}</summary><div class="kv">${fixedHtml||'<div class="member-empty">لا تتوفر بيانات الهوية أو الميلاد</div>'}${other}</div></details>`;
+ }).join('')}</section>`;
+ $('familyResult').innerHTML=`<div class="family-banner"><div><b>${esc(familyName)}</b><small>رب الأسرة</small></div><span class="pill">تم التحقق</span></div>${members}${healthSection}${familyWhatsappMarkup()}<section class="panel"><h2>معلومات السكن والأسرة</h2><div class="kv housing-details">${housingDetails||'<div class="member-empty">لا تتوفر معلومات السكن في السجل حالياً</div>'}</div>${familyDetails?`<h3>بيانات الأسرة الإضافية</h3><div class="kv">${familyDetails}</div>`:''}</section>`;
 }
 function maskCardValue(value){const digits=String(value??'').trim();if(!digits)return '—';if(digits.length<=4)return '••••';return '•'.repeat(Math.min(8,digits.length-4))+' '+digits.slice(-4)}
 let cardPrivateFields={id:'',phone:''};
@@ -691,13 +693,13 @@ $('familyResult').addEventListener('click',e=>{if(!e.target.closest('[data-edit-
 $('cancelWhatsappContact').addEventListener('click',()=>$('whatsappContactOverlay').classList.remove('open'));
 $('whatsappContactForm').addEventListener('submit',async e=>{e.preventDefault();const country=$('whatsappCountry').value;const local=$('whatsappLocal').value.trim();const number=normalizeWhatsapp(country,local);const digits=number.replace(/\D/g,'');if(digits.length<9||digits.length>15){msg('whatsappContactMsg','يرجى إدخال رقم صحيح مع رمز الدولة.');return;}const btn=$('saveWhatsappContact');btn.disabled=true;btn.classList.add('is-loading');hideMsg('whatsappContactMsg');try{const saved=await api('/support/contact',{whatsappNumber:number});verifiedFamily.whatsappNumber=saved.whatsappNumber||number;$('whatsappContactOverlay').classList.remove('open');renderFamily(verifiedFamily);toast('تم حفظ رقم الواتساب للأسرة','ok');}catch(err){msg('whatsappContactMsg',err.message||'تعذر حفظ الرقم. حاول مرة أخرى.');}finally{btn.disabled=false;btn.classList.remove('is-loading');}});
 
-function showVerificationSuccess(name){$('welcomeName').textContent=name||'أهلاً بك';$('portalGreeting').textContent=name?`أهلاً، ${name}`:'أهلاً وسهلاً بك';$('verifyOverlay').classList.add('show');return new Promise(resolve=>setTimeout(()=>{$('verifyOverlay').classList.remove('show');setTimeout(resolve,280)},1900));}
+function showVerificationSuccess(name){$('welcomeName').textContent=name||'أهلاً بك';$('portalGreeting').textContent=name?`أهلاً بك، ${name}`:'أهلاً وسهلاً بك';$('verifyOverlay').classList.add('show');return new Promise(resolve=>setTimeout(()=>{$('verifyOverlay').classList.remove('show');setTimeout(resolve,280)},1900));}
 /* مساعدة الدخول: عند أي خطأ تظهر بطاقة الدعم الفني برسالة واتساب جاهزة فيها تفاصيل المشكلة.
    إجابات أسئلة التحقق لا تُضاف إلى الرسالة أبداً. */
 const LOGIN_SUPPORT_WHATSAPP='972567392571';
 const LOGIN_STAGES={id:'إدخال رقم الهوية',verify:'الإجابة عن أسئلة التحقق',load:'تحميل بيانات الأسرة بعد نجاح التحقق'};
 let loginWrong={id:'',count:0};
-function gateStep(n){$('gateStep').textContent=`الخطوة ${n} من 2`;$('portalGate').dataset.step=n;$('gateTitle').textContent=n===1?'تسجيل الدخول':'أسئلة التحقق'}
+function gateStep(n){$('gateStep').textContent=`الخطوة ${n} من 2`;$('portalGate').dataset.step=n;$('gateTitle').textContent=n===1?'أهلًا بك في بوابة الأهالي':'أسئلة التحقق'}
 function backToIdStep(){activeChallengeId='';$('challengeForm').classList.add('hidden');$('challengeQuestions').innerHTML='';$('lookupForm').classList.remove('hidden');gateStep(1)}
 function hideLoginHelp(){$('loginHelp').hidden=true}
 function loginFailed(err,stage){
@@ -743,6 +745,8 @@ function closePortal(){
  gateStep(1);document.dispatchEvent(new Event('portal:closed'));window.scrollTo({top:0,behavior:'auto'});
 }
 $('logoutBtn').addEventListener('click',logoutPortal);
+/* أزرار الرئيسية التي تشغّل زرًا موجودًا في مكان آخر */
+document.querySelectorAll('[data-proxy]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.proxy).click()));
 $('requestType').addEventListener('change',()=>{const updating=$('requestType').value==='طلب تحديث بيانات';$('changesWrap').classList.toggle('hidden',!updating);$('requestedChanges').required=updating;$('message').placeholder=updating?'اشرح الخطأ في البيانات وأي تفاصيل تساعد الإدارة على التحقق.':'اشرح طلبك بوضوح، واذكر المعلومات التي تساعد الإدارة على متابعته';});
 const requestFileInput=$('requestFiles');let selectedRequestFiles=[];
 const allowedRequestTypes=new Set(['image/jpeg','image/png','image/webp','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
@@ -793,7 +797,7 @@ async function restoreSupportSession(){
  try{
   const b=await api('/support/lookup',{});
   verifiedFamily={...b.family,familyId:b.family.fields?.['رقم هوية الأسرة']||'',phone:b.family.fields?.['رقم الجوال']||b.family.members?.[0]?.['رقم الجوال']||''};loadReadNotifications();
-  renderFamily(b.family);$('portalGreeting').textContent=b.family.name?`أهلاً، ${b.family.name}`:'أهلاً وسهلاً بك';
+  renderFamily(b.family);$('portalGreeting').textContent=b.family.name?`أهلاً بك، ${b.family.name}`:'أهلاً وسهلاً بك';
   $('challengeForm').classList.add('hidden');unlockPortal();await ensureWhatsappContact();
   familyNotificationSnapshot=new Map();notificationsInitialized=false;familyRequests=[];portalNotices.length=0;renderNotifications();
   finishSessionCheck();

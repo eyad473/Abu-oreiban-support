@@ -192,3 +192,15 @@ test('a fast tap on Next is not undone by the delayed step change', async () => 
   assert.ok(await page.isVisible('#submitBtn'));
   await context.close();
 });
+
+test('home buttons for reading tools and sign-out do their job', async () => {
+  const { context, page, state } = await open();
+  await page.click('#portalWelcome [data-proxy="toggleAccess"]');
+  assert.ok(await page.isVisible('#accessPanel'));
+  await page.click('#closeAccess');
+  await page.click('#portalWelcome [data-proxy="logoutBtn"]');
+  await page.waitForSelector('#portalGate:not(.hidden)');
+  assert.equal(await page.evaluate(k => localStorage.getItem(k), KEY), null);
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});
