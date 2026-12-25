@@ -267,3 +267,49 @@ test('the contribution card is drawn at once and keeps its place while its numbe
   assert.ok(Math.abs(await top() - before) <= 2, `the page below moved by ${await top() - before}px`);
   await context.close();
 });
+
+test('sending a request: the scene waits for the server, shows the number, and leads to the request', async () => {
+  const { context, page, state } = await open();
+  await page.click('.nav [data-tab="request"]');
+  await page.click('.req-type[data-type="طلب مساعدة"]');
+  await page.waitForSelector('#reqIdeas button');
+  await page.click('#reqIdeas button >> nth=0');
+  assert.notEqual(await page.inputValue('#subject'), '');
+  await page.fill('#message', 'نص');
+  await page.click('#reqNext');
+  assert.match(await page.textContent('#messageError'), /أكثر/, 'the server needs at least five characters');
+  await page.fill('#message', 'تفاصيل كافية');
+  await page.click('#reqNext');
+  let release; const gate = new Promise(r => { release = r; });
+  await context.route(/support\/submit/, async r => { await gate; await r.fallback(); });
+  await page.click('#submitBtn');
+  await page.waitForSelector('#sentOverlay.show:not(.sent)');
+  assert.match(await page.textContent('#sentTitle'), /جارٍ/);
+  assert.equal(await page.locator('#ticketResult .ticket').count(), 0, 'no success before the server answers');
+  const sceneTop = () => page.evaluate(() => Math.round(document.querySelector('.sent-scene').getBoundingClientRect().top));
+  const before = await sceneTop();
+  state.requests.unshift({ ticketNo: '9', subject: 'الجديد', requestType: 'طلب مساعدة', status: 'جديد', message: 'x', createdAt: Date.now(), updatedAt: Date.now(), messages: [] });
+  release();
+  await page.waitForSelector('#sentOverlay.sent');
+  assert.equal(await sceneTop(), before, 'the scene stays in place when the answer arrives');
+  assert.equal(await page.textContent('#ticketResult .ticket'), '9');
+  await page.click('#sentFollow');
+  await page.waitForSelector('#sentOverlay', { state: 'hidden' });
+  await page.waitForFunction(() => { const c = [...document.querySelectorAll('.request-card')].find(x => x.textContent.includes('الجديد')); return c && !c.querySelector('.request-detail').classList.contains('hidden'); });
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});
+
+test('a failed send closes the scene and keeps what was written', async () => {
+  const { context, page } = await open();
+  await context.route(/support\/submit/, r => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'تعذر الإرسال الآن.' }) }));
+  await page.click('[data-quick-type="شكوى"]');
+  await page.fill('#subject', 'عنوان'); await page.fill('#message', 'تفاصيل');
+  await page.waitForTimeout(400);
+  await page.click('#reqNext');
+  await page.click('#submitBtn');
+  await page.waitForSelector('#submitMsg.show');
+  assert.equal(await page.isVisible('#sentOverlay'), false);
+  assert.equal(await page.inputValue('#message'), 'تفاصيل');
+  await context.close();
+});

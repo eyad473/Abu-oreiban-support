@@ -64,6 +64,7 @@ window.addEventListener('popstate',e=>{
  if(e.state.tab==='notifications')refreshFamilyNotifications();
 });
 function tab(name){
+ closeSentScene();
  document.body.dataset.tab=name;
  rememberTab(name);
  if(name==='aid')aidLoad();
@@ -799,6 +800,7 @@ function sessionExpired(){
  msg('lookupMsg','انتهت جلسة الدخول. أدخل رقم الهوية للمتابعة، ومسودة طلبك محفوظة.','info');
 }
 function closePortal(){
+ closeSentScene();
  if($('accessPanel').open)$('accessPanel').close();
  document.title=PAGE_TITLE;history.replaceState(null,'');
  localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;residentFundRequest++;$('residentFund').hidden=true;closeFundLive();resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
@@ -837,7 +839,31 @@ $('message').addEventListener('input',()=>$('messageCount').textContent=`${$('me
 function fileAsRequestPayload(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const value=String(reader.result||'');resolve({name:file.name,type:file.type,size:file.size,data:value.split(',')[1]||''})};reader.onerror=()=>reject(new Error(`تعذرت قراءة الملف: ${file.name}`));reader.readAsDataURL(file)})}
 
 let requestSubmissionInProgress=false;
-$('requestForm').addEventListener('submit',async e=>{e.preventDefault();if(requestSubmissionInProgress)return;if(!verifiedFamily){msg('submitMsg','تحقق من بيانات الأسرة أولاً من تبويب «بياناتي».');return} if(!navigator.onLine){msg('submitMsg','لا يوجد اتصال بالإنترنت. احتفظ بالبيانات المكتوبة وأعد الإرسال بعد عودة الاتصال.');return} requestSubmissionInProgress=true;$('submitBtn').disabled=true;$('submitBtn').classList.add('is-loading');$('submitBtn').setAttribute('aria-busy','true');hideMsg('submitMsg');$('ticketResult').className='result';try{const attachments=await Promise.all(selectedRequestFiles.map(fileAsRequestPayload));if(!navigator.onLine)throw new Error('انقطع الاتصال قبل إرسال الطلب. بيانات النموذج ما زالت محفوظة.');const b=await api('/support/submit',{sessionToken:supportSessionToken,requestType:$('requestType').value,subject:$('subject').value.trim(),message:$('message').value.trim(),requestedChanges:$('requestedChanges').value.trim(),confidential:window.requestIsConfidential?requestIsConfidential():false,attachments});msg('submitMsg',b.message,'ok');toast('تم إرسال الطلب بنجاح','ok');$('ticketResult').className='result show';$('ticketResult').innerHTML=`<div class="status-panel status-panel-follow"><div class="status-head"><b>تم استلام طلبك بنجاح</b>${statusMarkup(b.status||'قيد المتابعة')}</div><div>رقم الطلب: <strong class="ticket">${esc(b.ticketNo)}</strong></div><p class="sub">ستصلك ردود إدارة المخيم وأي تحديث على طلبك من خلال قسم الإشعارات.</p><button type="button" class="btn secondary" id="copyTicket">نسخ رقم الطلب</button></div>`;$('copyTicket').onclick=async()=>{try{if(!navigator.clipboard?.writeText)throw Error('unsupported');await navigator.clipboard.writeText(String(b.ticketNo));toast('تم نسخ رقم الطلب','ok')}catch(e){toast('تعذر النسخ تلقائياً؛ يمكنك تحديد رقم الطلب ونسخه','err')}};addPortalNotice('تم استلام طلبك',`رقم الطلب: ${b.ticketNo} — الحالة: ${b.status||'قيد المتابعة'}`);selectedRequestFiles=[];renderRequestFiles();$('requestForm').reset();delete $('requestForm').dataset.correctionPrepared;$('messageCount').textContent='0 / 2500 حرف';$('requestType').dispatchEvent(new Event('change'));try{await refreshFamilyNotifications()}catch(refreshError){toast('تم إرسال الطلب، لكن تعذر تحديث الإشعارات حالياً','err')}}catch(err){msg('submitMsg',err.message)}finally{requestSubmissionInProgress=false;$('submitBtn').disabled=false;$('submitBtn').classList.remove('is-loading');$('submitBtn').removeAttribute('aria-busy')}});
+/* مشهد الإرسال: طائرة ورقية تنتظر رد الخادم، ثم تصل إلى خيمة الإدارة فتضيء وتظهر بطاقة الطلب. */
+function closeSentScene(){const o=$('sentOverlay');if(!o.classList.contains('show'))return;o.classList.remove('show','sent');$('ticketResult').className='result';$('ticketResult').innerHTML=''}
+function openSentScene(){
+ const o=$('sentOverlay'),started=Date.now(),token=supportSessionToken;
+ const info={type:$('requestType').value,subject:$('subject').value.trim()};
+ $('sentTitle').textContent='جارٍ إرسال طلبك…';$('ticketResult').className='result';$('ticketResult').innerHTML='';
+ o.classList.remove('sent');o.classList.add('show');o.focus({preventScroll:true});
+ return {close:closeSentScene,async sent(b){
+  await new Promise(r=>setTimeout(r,Math.max(0,650-(Date.now()-started))));
+  if(token!==supportSessionToken)return;
+  $('sentBurst').innerHTML=Array.from({length:18},(_,i)=>`<i style="--a:${i*20}deg;--r:${i%2?74:104}px;--h:${['#ffe3a3','#7fe0b4','#8fc7ff','#f2a65a'][i%4]}"></i>`).join('');
+  $('sentTitle').textContent='وصل طلبك إلى إدارة المخيم';
+  const files=Number(b.attachmentCount||0);
+  $('ticketResult').className='result show';
+  $('ticketResult').innerHTML=`<div class="sent-ticket"><small>رقم الطلب</small><div class="sent-no"><strong class="ticket" dir="ltr" aria-label="${esc(b.ticketNo)}">${[...String(b.ticketNo)].map((d,i)=>`<span style="--i:${i}">${esc(d)}</span>`).join('')}</strong><button type="button" class="icon-btn" id="copyTicket" aria-label="نسخ رقم الطلب"><svg class="pi" aria-hidden="true" focusable="false"><use href="#i-clipboard"/></svg></button></div><div class="sent-about"><b>${esc(info.subject)}</b><small>${esc([info.type,files?(files===1?'مرفق واحد':files===2?'مرفقان':files+' مرفقات'):''].filter(Boolean).join('، '))}</small></div>${window.requestStepper?requestStepper(b.status||'قيد المتابعة'):statusMarkup(b.status||'قيد المتابعة')}</div><p class="sent-note">الرقم محفوظ في الإشعارات، وسيصلك الرد هناك.</p><div class="sent-actions"><button type="button" class="btn" id="sentFollow">متابعة الطلب</button><button type="button" class="btn" id="sentDone">تم</button></div>`;
+  $('sentDone').onclick=closeSentScene;
+  $('sentFollow').onclick=async()=>{closeSentScene();document.querySelector('.nav [data-tab="notifications"]').click();
+   for(let i=0;i<20;i++){const open=[...document.querySelectorAll('[data-open-ticket]')].find(x=>x.dataset.openTicket===String(b.ticketNo));if(open){open.click();open.closest('.request-card')?.scrollIntoView({block:'start'});return}await new Promise(r=>setTimeout(r,200))}};
+  o.classList.add('show','sent');$('sentFollow').focus({preventScroll:true});try{navigator.vibrate?.([30,60,40])}catch(e){}
+ }};
+}
+document.addEventListener('keydown',e=>{const o=$('sentOverlay');if(!o.classList.contains('sent'))return;
+ if(e.key==='Escape')closeSentScene();
+ if(e.key==='Tab'){const f=[...o.querySelectorAll('button')],i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}});
+$('requestForm').addEventListener('submit',async e=>{e.preventDefault();if(requestSubmissionInProgress)return;if(!verifiedFamily){msg('submitMsg','تحقق من بيانات الأسرة أولاً من تبويب «بياناتي».');return} if(!navigator.onLine){msg('submitMsg','لا يوجد اتصال بالإنترنت. احتفظ بالبيانات المكتوبة وأعد الإرسال بعد عودة الاتصال.');return} requestSubmissionInProgress=true;$('submitBtn').disabled=true;$('submitBtn').classList.add('is-loading');$('submitBtn').setAttribute('aria-busy','true');hideMsg('submitMsg');const scene=openSentScene();try{const attachments=await Promise.all(selectedRequestFiles.map(fileAsRequestPayload));if(!navigator.onLine)throw new Error('انقطع الاتصال قبل إرسال الطلب. بيانات النموذج ما زالت محفوظة.');const b=await api('/support/submit',{sessionToken:supportSessionToken,requestType:$('requestType').value,subject:$('subject').value.trim(),message:$('message').value.trim(),requestedChanges:$('requestedChanges').value.trim(),confidential:window.requestIsConfidential?requestIsConfidential():false,attachments});await scene.sent(b);$('copyTicket').onclick=async()=>{try{if(!navigator.clipboard?.writeText)throw Error('unsupported');await navigator.clipboard.writeText(String(b.ticketNo));toast('تم نسخ رقم الطلب','ok')}catch(e){toast('تعذر النسخ تلقائياً؛ يمكنك تحديد رقم الطلب ونسخه','err')}};addPortalNotice('تم استلام طلبك',`رقم الطلب: ${b.ticketNo} — الحالة: ${b.status||'قيد المتابعة'}`);selectedRequestFiles=[];renderRequestFiles();$('requestForm').reset();delete $('requestForm').dataset.correctionPrepared;$('messageCount').textContent='0 / 2500 حرف';$('requestType').dispatchEvent(new Event('change'));try{await refreshFamilyNotifications()}catch(refreshError){toast('تم إرسال الطلب، لكن تعذر تحديث الإشعارات حالياً','err')}}catch(err){scene.close();msg('submitMsg',err.message);$('submitMsg').scrollIntoView({block:'center'})}finally{requestSubmissionInProgress=false;$('submitBtn').disabled=false;$('submitBtn').classList.remove('is-loading');$('submitBtn').removeAttribute('aria-busy')}});
 
 
 // Display controls are session-only; no storage of personal information.

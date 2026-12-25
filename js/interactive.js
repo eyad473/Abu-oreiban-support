@@ -54,7 +54,31 @@
   var tiles=form.querySelectorAll('.req-type');
   var NAMES=['نوع الطلب','التفاصيل','المرفقات والمراجعة'];
 
-  function syncTiles(){tiles.forEach(function(t){var on=t.dataset.type===typeSel.value;t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1})}
+  /* عناوين جاهزة ونص مساعد لكل نوع، حتى يصل الطلب واضحًا بأقل كتابة. */
+  var GUIDE={
+   'استفسار':{ideas:['موعد التوزيع القادم','المساهمة الشهرية','الأوراق المطلوبة'],hint:'اكتب سؤالك، واذكر الخدمة أو التاريخ إن وجد'},
+   'شكوى':{ideas:['مشكلة في المياه','النظافة والصرف الصحي','لم أستلم المساعدة'],hint:'ماذا حدث؟ ومتى؟ وأين المكان بالتحديد؟'},
+   'اقتراح':{ideas:['تنظيم التوزيع','نشاط للأطفال','نظافة المخيم'],hint:'اشرح فكرتك وكيف تفيد أهالي المخيم'},
+   'طلب تحديث بيانات':{ideas:['إضافة مولود جديد','تغيير رقم الجوال','تصحيح تاريخ ميلاد','تحديث الحالة الصحية'],hint:'اشرح الخطأ في البيانات وأي تفاصيل تساعد الإدارة على التحقق'},
+   'طلب مساعدة':{ideas:['خيمة أو شادر','علاج أو دواء','أغطية وملابس','حليب أو حفاضات'],hint:'ما الذي تحتاجه الأسرة؟ ولمن؟ وهل الحالة عاجلة؟'},
+   'طلب آخر':{ideas:[],hint:'اشرح طلبك بوضوح، واذكر المعلومات التي تساعد الإدارة على متابعته'}
+  };
+  function syncTiles(){
+   tiles.forEach(function(t){var on=t.dataset.type===typeSel.value;t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1;
+    if(on){form.dataset.kind=t.dataset.kind;byId('reqChosen').innerHTML=t.querySelector('.row-ico').outerHTML+'<b>'+safe(t.dataset.type)+'</b><span>تغيير</span>'}});
+   var g=GUIDE[typeSel.value];if(!g)return;
+   byId('message').placeholder=g.hint;
+   byId('reqIdeas').innerHTML=g.ideas.map(function(i){return '<button type="button" data-idea="'+safe(i)+'">'+safe(i)+'</button>'}).join('');
+  }
+  byId('reqIdeas').addEventListener('click',function(e){var b=e.target.closest('[data-idea]');if(!b)return;var s=byId('subject');s.value=b.dataset.idea;s.dispatchEvent(new Event('input',{bubbles:true}));check('subject',true);byId('message').focus()});
+  function grow(){var m=byId('message');m.style.height='auto';m.style.height=Math.min(m.scrollHeight+3,360)+'px'}
+  byId('message').addEventListener('input',grow);
+  chain('renderNotifications',function(){
+   var n=(typeof familyRequests!=='undefined'?familyRequests:[]).filter(function(r){return ['follow','replied'].indexOf(statusInfo(r.status).cls)>=0}).length,note=byId('reqOpenNote');
+   note.hidden=!n;note.querySelector('span').textContent=n===1?'لديك طلب مفتوح، تابعه من هنا':n===2?'لديك طلبان مفتوحان، تابعهما من هنا':'لديك '+n+(n>10?' طلبًا مفتوحًا':' طلبات مفتوحة')+'، تابعها من هنا';
+  });
+  byId('reqOpenNote').addEventListener('click',function(){document.querySelector('.nav [data-tab="notifications"]').click()});
+  marks.forEach(function(m){m.addEventListener('click',function(){if(+m.dataset.step<step)setStep(+m.dataset.step,true)})});
   function setStep(n,focus){
    n=Math.max(1,Math.min(MAX,n));var dir=n>step?'req-step-in':'req-step-back';var changed=n!==step;step=n;
    steps.forEach(function(s){var on=+s.dataset.step===n;s.classList.toggle('hidden',!on);s.classList.remove('req-step-in','req-step-back');if(on&&changed&&motionOK()){void s.offsetWidth;s.classList.add(dir)}});
@@ -62,13 +86,13 @@
    form.style.setProperty('--req-progress',(n/MAX*100)+'%');
    back.classList.toggle('hidden',n===1);next.classList.toggle('hidden',n===MAX);submit.classList.toggle('hidden',n!==MAX);
    byId('reqStepStatus').textContent='الخطوة '+n+' من '+MAX+': '+NAMES[n-1];
-   if(n===MAX)renderReview();
+   if(n===MAX)renderReview();if(n===2)grow();
    if(focus){var cur=form.querySelector('.req-step[data-step="'+n+'"]');var f=n===1?form.querySelector('.req-type[aria-checked="true"]')||tiles[0]:cur.querySelector('input,textarea');if(f)f.focus({preventScroll:true});
     var top=form.getBoundingClientRect().top;if(top<0)window.scrollTo({top:window.scrollY+top-90,behavior:motionOK()?'smooth':'auto'})}
   }
   var RULES={
    subject:function(v){return !v?'اكتب عنواناً مختصراً للطلب.':v.length<3?'العنوان قصير جداً.':''},
-   message:function(v){return !v?'اكتب تفاصيل الطلب حتى تتمكن الإدارة من متابعته.':''},
+   message:function(v){return !v?'اكتب تفاصيل الطلب حتى تتمكن الإدارة من متابعته.':v.length<5?'اكتب تفاصيل أكثر قليلًا.':''},
    requestedChanges:function(v){return typeSel.value==='طلب تحديث بيانات'&&!v?'اكتب البيان الحالي والبيان الصحيح المطلوب.':''}
   };
   function check(id,show){
