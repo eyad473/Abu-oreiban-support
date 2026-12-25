@@ -177,3 +177,18 @@ test('text contrast is at least 4.5:1 in both themes on every section', async ()
     await context.close();
   }
 });
+
+test('a fast tap on Next is not undone by the delayed step change', async () => {
+  const { context, page } = await open();
+  await page.click('.nav [data-tab="request"]');
+  await page.evaluate(() => {
+    document.querySelector('.req-type[data-type="اقتراح"]').click();
+    document.getElementById('reqNext').click();
+    document.getElementById('subject').value = 'عنوان سريع';
+    document.getElementById('message').value = 'تفاصيل';
+    document.getElementById('reqNext').click();
+  });
+  await page.waitForTimeout(500);
+  assert.ok(await page.isVisible('#submitBtn'));
+  await context.close();
+});
