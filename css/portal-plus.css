@@ -56,3 +56,20 @@ html[data-theme="dark"] .offline-data-bar{background:#3a2f12;color:#f6e2a8;borde
 .field input,.field select{min-height:46px}
 :focus-visible{outline:3px solid color-mix(in srgb,var(--blue,#1769aa) 70%,white);outline-offset:2px}
 @media(max-width:520px){.req-stages li small{display:none}}
+
+/* Login help: WhatsApp support card under a login error */
+.login-help{margin-top:12px;padding:16px;border:1px solid color-mix(in srgb,#128c5a 30%,var(--line));border-radius:16px;background:color-mix(in srgb,#128c5a 6%,var(--card));animation:login-help-in .28s ease-out}
+.login-help[hidden]{display:none}
+.login-help h3{margin:0 0 4px;font-size:var(--fs-base,16px);color:var(--text-strong)}
+.login-help p{margin:0;font-size:var(--fs-sm,14px);line-height:1.8;color:var(--text)}
+.login-help-btn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:58px;margin:14px 0 10px;padding:9px 14px;border-radius:14px;background:#0f7a4d;color:#fff;text-decoration:none;box-shadow:0 8px 20px #0f7a4d38;transition:background .15s,transform .15s}
+.login-help-btn:hover{background:#0c6640}.login-help-btn:active{transform:scale(.985)}
+.login-help-btn:focus-visible{outline:3px solid #0f7a4d;outline-offset:3px}
+.login-help-btn svg{width:30px;height:30px;flex:0 0 30px}
+.login-help-btn b{display:block;font-size:var(--fs-sm,14px);line-height:1.6}
+.login-help-btn small{display:block;font-size:13px;opacity:.92;direction:ltr;unicode-bidi:isolate;text-align:right}
+.login-help summary{display:flex;align-items:center;min-height:44px;font-size:13px;font-weight:700;color:var(--success);cursor:pointer}
+.login-help pre{margin:0 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-size:13px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.login-help .login-help-note{font-size:12.5px;color:var(--text-muted)}
+@keyframes login-help-in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.login-help{animation:none}.login-help-btn{transition:none}}
