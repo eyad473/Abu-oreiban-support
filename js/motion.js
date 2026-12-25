@@ -76,7 +76,7 @@
  }
 
  /* ---------- Animated counters + pending shimmer ---------- */
- var COUNTERS=['homeFamilyCount','homeRequestCount','homePendingCount','homeUnreadCount','aidTotal','aidTypes'];
+ var COUNTERS=['homeFamilyCount','homeRequestCount','homePendingCount','homeUnreadCount'];
  COUNTERS.forEach(function(id){
   var el=byId(id);if(!el||!window.MutationObserver)return;
   var last=null,writing=false,raf=0,obs;

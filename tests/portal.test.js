@@ -36,7 +36,7 @@ const REQUESTS = [
 ];
 const AID = [
   { type: 'طرد غذائي', date: '2026-11-30', quantity: 1, unit: 'طرد' },
-  { type: 'مياه', date: '2026-12-03', quantity: 20, unit: 'لتر' },
+  { type: 'بطانية', date: '2026-12-03', quantity: 20, unit: 'لتر' },
   { type: 'طرد غذائي', date: '2026-10-14', quantity: 1, unit: 'طرد' },
 ];
 
@@ -98,7 +98,7 @@ test('session restore opens the portal with correct counters', async () => {
   await page.waitForTimeout(1200);
   assert.equal(await page.textContent('#homeFamilyCount'), '3');
   assert.equal(await page.textContent('#homeRequestCount'), '2');
-  assert.match(await page.textContent('#homeLatestAidText'), /مياه/);
+  assert.match(await page.textContent('#homeLatestAidText'), /بطانية/);
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -198,8 +198,8 @@ test('family card flips and shows housing details on the back', async () => {
 test('aid chips filter the history and notifications show status tracks', async () => {
   const { context, page } = await open();
   await page.click('.nav [data-tab="aid"]');
-  await page.waitForSelector('#aidTypeChips button');
-  await page.click('#aidTypeChips button[data-v="مياه"]');
+  await page.waitForSelector('#aidKinds button');
+  await page.click('#aidKinds button[data-v="clothes"]');
   assert.match(await page.textContent('#aidResultCount'), /1 من 3/);
   await page.click('.nav [data-tab="notifications"]');
   await page.waitForTimeout(600);

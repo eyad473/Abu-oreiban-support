@@ -346,3 +346,34 @@ test('the success sound follows the server answer and can be switched off', asyn
   assert.deepEqual(state.errors, []);
   await context.close();
 });
+
+test('aid page: kinds, months, receipt sheet, and a note that starts a request', async () => {
+  const { context, page, state } = await open();
+  const items = [{ type: 'نقدي', date: '2026-12-10', quantity: 200, unit: 'ظرف', reference: 'R-1', beneficiaryType: 'عائلة', beneficiaryName: 'أسرة تجريبية' },
+    { type: 'طرد غذائي', date: '2026-12-02', quantity: 1, unit: 'طرد', reference: 'R-2', details: 'كيلو ارز + زجاجة زيت <b>x</b> فقط لا غير ' },
+    { type: 'طرد مأوى كامل', date: '2026-11-11', quantity: 1, unit: 'طرد', reference: 'R-3' }, { type: 'منديل صلاة', date: '2026-11-01', quantity: 1, unit: 'قطعة', reference: 'R-4', beneficiaryType: 'فرد', beneficiaryName: 'فرد ثان' }];
+  await context.route(/support\/distributions/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items, updatedAt: new Date().toISOString() }) }));
+  await page.click('.nav [data-tab="aid"]'); await page.click('#aidRefresh');
+  await page.waitForSelector('.aid-entry[data-kind="cash"]');
+  assert.deepEqual(await page.$$eval('.aid-entry', b => b.map(x => x.dataset.kind)), ['cash', 'food', 'shelter', 'clothes']);
+  assert.equal(await page.textContent('.aid-entry[data-kind="cash"] .aid-qty'), '200 ₪', 'cash is shown as an amount');
+  assert.match(await page.textContent('.aid-entry[data-kind="clothes"]'), /فرد ثان/);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.aid-bars b')).color), 'rgb(255, 255, 255)', 'numbers are readable on the dark card');
+  await page.click('.aid-bars [data-month="2026-11"]');
+  assert.equal(await page.locator('.aid-entry').count(), 2);
+  await page.click('#aidKinds [data-v="shelter"]');
+  assert.match(await page.textContent('#aidResultCount'), /عرض 1 من 4/);
+  await page.click('#aidReset');
+  assert.equal(await page.locator('.aid-entry').count(), 4);
+  await page.click('.aid-entry[data-kind="food"]');
+  assert.deepEqual(await page.$$eval('#aidSheet li span', l => l.map(x => x.textContent)), ['كيلو ارز', 'زجاجة زيت <b>x</b>'], 'contents are split and shown as text');
+  await page.click('#aidAsk');
+  assert.ok(await page.isVisible('.req-step[data-step="2"]'));
+  assert.equal(await page.evaluate(() => document.getElementById('aidSheet').open), false);
+  assert.match(await page.inputValue('#message'), /R-2/);
+  await page.fill('#message', 'نص كتبته بنفسي'); await page.click('.nav [data-tab="aid"]');
+  await page.click('.aid-entry[data-kind="cash"]'); await page.click('#aidAsk');
+  assert.match(await page.inputValue('#message'), /^نص كتبته بنفسي\n.*R-1/, 'an existing draft is kept');
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});

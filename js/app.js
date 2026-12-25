@@ -64,7 +64,7 @@ window.addEventListener('popstate',e=>{
  if(e.state.tab==='notifications')refreshFamilyNotifications();
 });
 function tab(name){
- closeSentScene();
+ closeSentScene();closeAidSheet();
  document.body.dataset.tab=name;
  rememberTab(name);
  if(name==='aid')aidLoad();
@@ -255,46 +255,86 @@ function aidSafeText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&'
 function aidDateLabel(raw){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw||''));return m?`${m[3]}/${m[2]}/${m[1]}`:(String(raw||'')||'تاريخ غير محدد')}
 const aidMonthFormat=new Intl.DateTimeFormat('ar-u-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'});
 function aidMonthLabel(raw){const m=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(raw||''));return m?aidMonthFormat.format(new Date(raw+'-15T00:00:00Z')):(String(raw||'')||'تاريخ غير محدد')}
+/* تصنيف المساعدة من اسمها. الترتيب مهم: «طرد مأوى» مأوى لا غذاء، و«طرد صحي» ليس غذاءً. */
+const AID_KINDS=[['cash','نقد وقسائم','cash',/نقد|قسيم|كوبون|مالي/],['school','مدرسة','bag',/مدرس|دراس|قرطاس/],['shelter','مأوى','tent',/ماوى|شادر|شوادر|خيم/],['clothes','ملابس وأغطية','shirt',/غطا|اغطي|بطاني|ملابس|طقم|ترنق|شتو|فرش|منديل|حذا/],['other','أخرى','gift',/صحي|نظاف|دوا|طبي/],['food','غذاء','food',/غذا|خضار|خضرو|بيض|سمك|دجاج|ارز|خبز|مياه|حليب|لحم|طحين|تمر|وجب/]];
+const aidKindOf=x=>{const t=String(x.type||'').replace(/[أإآ]/g,'ا');return AID_KINDS.find(k=>k[3].test(t))||AID_KINDS[4]};
+const aidIcon=n=>`<svg class="pi" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+let aidKind='',aidMonth='';
+const aidTimes=n=>n===1?'عملية استلام واحدة':n===2?'عمليتا استلام':n<=10?n+' عمليات استلام':n+' عملية استلام';
+const aidDayFormat=new Intl.DateTimeFormat('ar-u-nu-latn',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
+const aidShortMonth=new Intl.DateTimeFormat('ar-u-nu-latn',{month:'long',timeZone:'UTC'});
+const aidAgo=new Intl.RelativeTimeFormat('ar-u-nu-latn',{numeric:'auto'});
+const aidTime=raw=>/^\d{4}-\d{2}-\d{2}$/.test(raw||'')?Date.parse(raw+'T00:00:00Z'):NaN;
+function aidWhen(raw){const t=aidTime(raw);if(Number.isNaN(t))return aidDateLabel(raw);
+ const n=new Date(),days=Math.round((t-Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+ return aidDayFormat.format(t)+(days>0?'':' · '+(days>-45?aidAgo.format(days,'day'):aidAgo.format(Math.trunc(days/30.4),'month')))}
+/* المبلغ النقدي مسجّل في خانة الكمية والوحدة «ظرف»، فيُعرض مبلغًا بالشيكل. */
+function aidQty(x){if(x.quantity===null||x.quantity===undefined||x.quantity==='')return '';if(/نقد/.test(x.type||'')&&/ظرف/.test(x.unit||'')&&Number(x.quantity)>=10)return x.quantity+' ₪';return `${x.quantity} ${x.unit||''}`.trim()}
+function aidFor(x){const n=String(x.beneficiaryName||'').trim();return n&&String(x.beneficiaryType||'').trim()!=='عائلة'&&n!==String(verifiedFamily?.name||'').trim()?n:''}
+/* «كيلو أرز + زجاجة زيت فقط لا غير» تصير بنودًا منفصلة. */
+const aidContents=x=>String(x.details||'').replace(/فقط لا غير/g,'').split(/\s*[+\n]\s*/).map(v=>v.trim()).filter(Boolean);
+function aidHero(){
+ const box=$('aidHero'),dated=aidRecords.filter(x=>!Number.isNaN(aidTime(x.date)));box.hidden=!aidRecords.length;if(!aidRecords.length)return;
+ const x=dated.reduce((a,b)=>b.date>a.date?b:a,dated[0]||aidRecords[0]),k=aidKindOf(x),counts={};dated.forEach(r=>{const m=r.date.slice(0,7);counts[m]=(counts[m]||0)+1});
+ const keys=Object.keys(counts).sort(),n=new Date(),months=[];let y=n.getFullYear(),m=n.getMonth()+1;
+ const last=keys.at(-1);if(last&&last>`${y}-${String(m).padStart(2,'0')}`){y=+last.slice(0,4);m=+last.slice(5)}
+ for(let i=0;i<6;i++){const key=`${y}-${String(m).padStart(2,'0')}`;if(keys.length&&key<keys[0]&&months.length>=4)break;months.unshift(key);if(!--m){m=12;y--}}
+ const max=Math.max(1,...months.map(v=>counts[v]||0)),old=keys.length&&keys[0]<months[0];
+ box.innerHTML=`<button type="button" class="aid-last" data-aid="${aidRecords.indexOf(x)}" data-kind="${k[0]}"><span class="row-ico">${aidIcon(k[2])}</span><span class="aid-last-text"><small>آخر استلام</small><b>${aidSafeText(x.type||'مساعدة')}</b><small>${aidSafeText(aidWhen(x.date))}</small></span>${aidIcon('back')}</button>`+
+ (dated.length?`<div class="aid-chart"><p><b>${aidRecords.length}</b> ${aidTimes(aidRecords.length).replace(/^\d+ /,'')}<small>${old?'الرسم لآخر 6 أشهر':'اضغط على شهر لعرضه'}</small></p><div class="aid-bars" role="group" aria-label="عمليات الاستلام حسب الشهر">${months.map((v,i)=>`<button type="button" data-month="${v}" aria-pressed="false" aria-label="${aidSafeText(aidMonthLabel(v))}: ${counts[v]?aidTimes(counts[v]):'لا يوجد استلام'}"${counts[v]?'':' disabled'}><b>${counts[v]||0}</b><i style="--h:${((counts[v]||0)/max).toFixed(3)};--i:${i}"></i><span>${aidSafeText(aidShortMonth.format(new Date(v+'-15T00:00:00Z')))}</span></button>`).join('')}</div></div>`:'');
+}
 function aidRender(){
- const type=$('aidTypeFilter').value,month=$('aidMonthFilter').value,query=$('aidSearch').value.trim().toLocaleLowerCase('ar');
- const rows=aidRecords.filter(x=>(!type||x.type===type)&&(!month||String(x.date||'').startsWith(month))&&(!query||[x.type,x.reference,x.quantity,x.unit,x.details,x.beneficiaryName].some(v=>String(v??'').toLocaleLowerCase('ar').includes(query))));
- $('aidTotal').textContent=String(aidRecords.length);$('aidTypes').textContent=String(new Set(aidRecords.map(x=>x.type)).size);
- $('aidResultCount').textContent=`عرض ${rows.length} من ${aidRecords.length} عملية استلام`;
- if(!rows.length){$('aidList').className='aid-state';$('aidList').textContent='لا توجد عمليات استلام مؤكدة ضمن خيارات البحث الحالية.';return}
- let last='';$('aidList').className='';$('aidList').innerHTML=rows.map(x=>{
-  const monthKey=String(x.date||'').slice(0,7)||'تاريخ غير محدد';
-  let header='';if(monthKey!==last){last=monthKey;header='<div class="aid-month"><span>'+aidSafeText(aidMonthLabel(monthKey))+'</span></div>'}
-  const qty=x.quantity===null||x.quantity===undefined?'':String(x.quantity)+' '+(x.unit||'');
-  const dateLabel=aidDateLabel(x.date);
-  const beneficiaryName=String(x.beneficiaryName||'').trim();
-  const beneficiaryType=String(x.beneficiaryType||'').trim();
-  const headName=String(verifiedFamily?.name||'').trim();
-  const isIndividual=Boolean(beneficiaryName)&&beneficiaryType!=='عائلة'&&beneficiaryName!==headName;
-  const recipientMarkup=isIndividual?'<span class="aid-recipient"><b>المستفيد المعني:</b> '+aidSafeText(beneficiaryName)+'</span>':'';
-  const recipientHeading=isIndividual?' — '+aidSafeText(beneficiaryName):'';
-  const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v10l-9 5-9-5V8zM3 8l9 5 9-5M12 13v10"/></svg>';
-  return header+'<article class="aid-entry"><div class="aid-entry-main"><span class="aid-entry-icon">'+icon+'</span><div class="aid-entry-info"><b>'+aidSafeText(x.type||'مساعدة')+recipientHeading+'</b><small dir="ltr">'+aidSafeText(dateLabel)+'</small></div>'+(qty?'<span class="aid-qty">'+aidSafeText(qty)+'</span>':'')+'</div>'+'<details class="aid-entry-details"><summary>تفاصيل الاستلام</summary><div class="aid-entry-meta">'+recipientMarkup+'<span class="aid-full-details"><b>محتويات المساعدة:</b> '+aidSafeText(x.details||'لم تُسجّل تفاصيل إضافية')+'</span><span>الرقم المرجعي: <strong dir="ltr">'+aidSafeText(x.reference)+'</strong></span><span>تاريخ الاستلام: <strong dir="ltr">'+aidSafeText(dateLabel)+'</strong></span><span class="aid-confirmed">تم الاستلام</span></div></details>'+'</article>';
+ const query=$('aidSearch').value.trim().toLocaleLowerCase('ar'),total=aidRecords.length,per={};
+ aidRecords.forEach(x=>{const k=aidKindOf(x)[0];per[k]=(per[k]||0)+1});if(aidKind&&!per[aidKind])aidKind='';if(aidMonth&&!aidRecords.some(x=>String(x.date||'').startsWith(aidMonth)))aidMonth='';
+ const kinds=AID_KINDS.filter(k=>per[k[0]]).sort((a,b)=>per[b[0]]-per[a[0]]);
+ $('aidKinds').hidden=kinds.length<2;
+ const key=JSON.stringify(per);if($('aidKinds').dataset.key!==key){$('aidKinds').dataset.key=key;$('aidKinds').innerHTML=`<button type="button" data-v="">الكل<small>${total}</small></button>`+kinds.map(k=>`<button type="button" data-v="${k[0]}" data-kind="${k[0]}">${aidIcon(k[2])}${k[1]}<small>${per[k[0]]}</small></button>`).join('')}
+ $('aidKinds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===aidKind)));
+ $('aidHero').querySelectorAll('[data-month]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.month===aidMonth)));$('aidHero').classList.toggle('is-filtered',Boolean(aidMonth));
+ const rows=aidRecords.filter(x=>(!aidKind||aidKindOf(x)[0]===aidKind)&&(!aidMonth||String(x.date||'').startsWith(aidMonth))&&(!query||[x.type,x.reference,x.quantity,x.unit,x.details,x.beneficiaryName].some(v=>String(v??'').toLocaleLowerCase('ar').includes(query))));
+ const filtered=Boolean(aidKind||aidMonth||query),list=$('aidList');$('aidReset').hidden=!filtered;
+ $('aidResultCount').textContent=filtered?`عرض ${rows.length} من ${total}`+(aidMonth?' · '+aidMonthLabel(aidMonth):''):'';
+ if(!rows.length){list.className='aid-state';list.innerHTML=total?'<b>لا توجد نتيجة مطابقة</b>جرّب كلمة أخرى أو اضغط «عرض الكل».':`<span class="aid-empty">${aidIcon('gift')}</span><b>لا توجد مساعدات مسجّلة بعد</b>عند تسجيل أي استلام لأسرتك سيظهر هنا بتفاصيله.`;return}
+ const inMonth={};rows.forEach(x=>{const m=String(x.date||'').slice(0,7);inMonth[m]=(inMonth[m]||0)+1});
+ let last=null;list.className='';list.innerHTML=rows.map((x,i)=>{
+  const m=String(x.date||'').slice(0,7),k=aidKindOf(x),qty=aidQty(x),who=aidFor(x);let head='';
+  if(m!==last){last=m;head=`<h3 class="aid-month"><span>${aidSafeText(aidMonthLabel(m))}</span><small>${inMonth[m]}</small></h3>`}
+  return head+`<button type="button" class="aid-entry" data-aid="${aidRecords.indexOf(x)}" data-kind="${k[0]}" style="--i:${Math.min(i,8)}"><span class="row-ico">${aidIcon(k[2])}</span><span class="aid-entry-info"><b>${aidSafeText(x.type||'مساعدة')}</b><small>${aidSafeText(aidWhen(x.date))}</small>${who?`<small class="aid-who">${aidIcon('people')}${aidSafeText(who)}</small>`:''}</span>${qty?`<span class="aid-qty">${aidSafeText(qty)}</span>`:''}</button>`;
  }).join('');
 }
+/* بطاقة الاستلام: كل ما هو مسجّل عن هذه المساعدة. */
+function openAidReceipt(x){
+ const k=aidKindOf(x),items=aidContents(x),qty=aidQty(x),who=aidFor(x),ref=String(x.reference||'').trim(),sheet=$('aidSheet');
+ sheet.innerHTML=`<div class="aid-receipt" data-kind="${k[0]}"><header><button type="button" class="icon-btn" id="aidSheetClose" aria-label="إغلاق">${aidIcon('close')}</button><span class="row-ico">${aidIcon(k[2])}</span><h2 id="aidSheetTitle">${aidSafeText(x.type||'مساعدة')}</h2><p>${aidSafeText(aidWhen(x.date))}</p><span class="aid-stamp">${aidIcon('check')}تم الاستلام</span></header>
+ <div class="aid-receipt-body">${items.length?`<h3>المحتويات</h3><ul>${items.map((v,i)=>`<li style="--i:${i}">${aidIcon('check')}<span>${aidSafeText(v)}</span></li>`).join('')}</ul>`:''}<dl>${qty?`<div><dt>${/₪$/.test(qty)?'المبلغ':'الكمية'}</dt><dd>${aidSafeText(qty)}</dd></div>`:''}<div><dt>التاريخ</dt><dd dir="ltr">${aidSafeText(aidDateLabel(x.date))}</dd></div>${who?`<div><dt>المستفيد</dt><dd>${aidSafeText(who)}</dd></div>`:''}${ref?`<div><dt>الرقم المرجعي</dt><dd><span dir="ltr">${aidSafeText(ref)}</span><button type="button" class="text-btn" id="aidCopy">نسخ</button></dd></div>`:''}</dl><button type="button" class="btn secondary" id="aidAsk">${aidIcon('question')}لدي ملاحظة على هذا الاستلام</button></div></div>`;
+ $('aidSheetClose').onclick=()=>sheet.close();
+ if(ref)$('aidCopy').onclick=async()=>{try{await navigator.clipboard.writeText(ref);$('aidCopy').textContent='تم النسخ'}catch(e){$('aidCopy').textContent='تعذر النسخ'}};
+ $('aidAsk').onclick=()=>{sheet.close();const line=`بخصوص استلام «${x.type||'مساعدة'}» بتاريخ ${aidDateLabel(x.date)}${ref?`، الرقم المرجعي ${ref}`:''}:\n`,s=$('subject'),t=$('message'),fresh=!s.value.trim()&&!t.value.trim();
+  tab('request');if(fresh)document.querySelector('.req-type[data-type="استفسار"]').click();
+  if(!s.value.trim())s.value=`ملاحظة على استلام ${x.type||'مساعدة'}`.slice(0,160);if(!t.value.includes(line.trim()))t.value=t.value.trim()?t.value.trimEnd()+'\n'+line:line; /* لا نمسح مسودة موجودة */
+  [s,t].forEach(e=>e.dispatchEvent(new Event('input',{bubbles:true})));if(!document.querySelector('.req-step[data-step="1"]').classList.contains('hidden'))$('reqNext').click();t.focus()};
+ sheet.showModal();sheet.scrollTop=0;
+}
+function closeAidSheet(){if($('aidSheet').open)$('aidSheet').close()}
 async function aidLoad(force=false){
  if(!supportSessionToken||!verifiedFamily)return;
- if(aidLoaded&&!force){aidRender();return}
+ if(aidLoaded&&!force){aidHero();aidRender();return}
  $('aidList').className='aid-state is-loading';$('aidList').innerHTML=window.skeletonMarkup?skeletonMarkup('جارٍ تحميل سجل المساعدات الرسمي…',3,'row'):'جارٍ تحميل سجل المساعدات الرسمي…';$('aidRefresh').disabled=true;
  try{
   const result=await api('/support/distributions',{});
   aidRecords=Array.isArray(result.items)?result.items:[];aidLoaded=true;
-  const type=$('aidTypeFilter').value,month=$('aidMonthFilter').value;
-  $('aidTypeFilter').innerHTML='<option value="">جميع الأنواع</option>'+[...new Set(aidRecords.map(x=>x.type))].sort((a,b)=>a.localeCompare(b,'ar')).map(x=>'<option value="'+aidSafeText(x)+'">'+aidSafeText(x)+'</option>').join('');
-  $('aidMonthFilter').innerHTML='<option value="">جميع الفترات</option>'+[...new Set(aidRecords.map(x=>String(x.date||'').slice(0,7)).filter(Boolean))].sort().reverse().map(x=>'<option value="'+aidSafeText(x)+'">'+aidSafeText(aidMonthLabel(x))+'</option>').join('');
-  $('aidTypeFilter').value=type;$('aidMonthFilter').value=month;
-  $('aidUpdated').textContent='آخر تحديث: '+(result.updatedAt&&!Number.isNaN(new Date(result.updatedAt).getTime())?dateTimeLabel(new Date(result.updatedAt).getTime()):'غير متاح');aidRender();
- }catch(e){$('aidList').className='aid-state error';$('aidList').textContent='تعذر تحميل سجل المساعدات: '+e.message}
+  $('aidUpdated').textContent='آخر تحديث: '+(result.updatedAt&&!Number.isNaN(new Date(result.updatedAt).getTime())?dateTimeLabel(new Date(result.updatedAt).getTime()):'غير متاح');aidHero();aidRender();
+ }catch(e){$('aidList').className='aid-state error';$('aidList').innerHTML='<b>تعذر تحميل سجل المساعدات</b>'+aidSafeText(e.message)+'<button type="button" class="btn secondary" data-aid-retry>إعادة المحاولة</button>'}
  finally{$('aidRefresh').disabled=false}
 }
-$('aidRefresh').addEventListener('click',()=>aidLoad(true));
-$('aidTypeFilter').addEventListener('change',aidRender);$('aidMonthFilter').addEventListener('change',aidRender);$('aidSearch').addEventListener('input',aidRender);$('aidReset').addEventListener('click',()=>{$('aidTypeFilter').value='';$('aidMonthFilter').value='';$('aidSearch').value='';aidRender()});
+$('aidRefresh').addEventListener('click',()=>aidLoad(true));$('aidSearch').addEventListener('input',()=>aidRender());
+$('aidKinds').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;aidKind=aidKind===b.dataset.v?'':b.dataset.v;aidRender()});
+$('aidReset').addEventListener('click',()=>{aidKind=aidMonth='';$('aidSearch').value='';aidRender()});
+$('tab-aid').addEventListener('click',e=>{const b=e.target.closest('[data-aid],[data-month],[data-aid-retry]');if(!b)return;
+ if(b.dataset.month){aidMonth=aidMonth===b.dataset.month?'':b.dataset.month;aidRender()}else if(b.dataset.aid)openAidReceipt(aidRecords[b.dataset.aid]);else aidLoad(true)});
+$('aidSheet').addEventListener('click',e=>{if(e.target===$('aidSheet'))closeAidSheet()});
 
-function unlockPortal(){aidRecords=[];aidLoaded=false; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); if(navigator.onLine&&!document.hidden)connectFundLive();else loadResidentFund(); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
+function unlockPortal(){aidRecords=[];aidLoaded=false;aidKind=aidMonth='';$('aidSearch').value='';$('aidHero').innerHTML=''; $('portalGate').classList.add('hidden'); $('portalHeader').classList.remove('hidden'); $('portalMain').classList.remove('hidden'); tab('home'); if(navigator.onLine&&!document.hidden)connectFundLive();else loadResidentFund(); window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }
 let toastTimer;
 function toast(text,kind=''){const el=$('portalToast');if(!el)return;el.textContent=text;el.className='show '+kind;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',2600)}
 function updateConnection(){const el=$('connectionChip');if(!el)return;const online=navigator.onLine;el.textContent=online?'متصل':'بدون إنترنت';el.classList.toggle('offline',!online);const d=$('dashboardConnection');if(d)d.textContent=online?'متصل':'غير متصل'}
@@ -801,7 +841,7 @@ function sessionExpired(){
  msg('lookupMsg','انتهت جلسة الدخول. أدخل رقم الهوية للمتابعة، ومسودة طلبك محفوظة.','info');
 }
 function closePortal(){
- closeSentScene();
+ closeSentScene();closeAidSheet();
  if($('accessPanel').open)$('accessPanel').close();
  document.title=PAGE_TITLE;history.replaceState(null,'');
  localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;residentFundRequest++;$('residentFund').hidden=true;closeFundLive();resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();

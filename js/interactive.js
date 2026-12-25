@@ -214,7 +214,7 @@
   if(!recs.length){t.textContent='لا توجد عمليات استلام مسجلة لأسرتك حتى الآن.';return}
   var latest=recs.slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})[0];
   var date=typeof aidDateLabel==='function'?aidDateLabel(latest.date):latest.date;
-  var qty=latest.quantity==null?'':' — '+latest.quantity+' '+(latest.unit||'');
+  var qty=aidQty(latest);qty=qty&&' — '+qty;
   t.textContent=(latest.type||'مساعدة')+qty+' · '+date;
  }
  chain('aidRender',updateAidSummary);
@@ -223,19 +223,6 @@
   var go=function(){if(typeof aidLoaded!=='undefined'&&!aidLoaded&&navigator.onLine&&typeof aidLoad==='function')aidLoad().then(updateAidSummary,updateAidSummary)};
   (window.requestIdleCallback||function(f){setTimeout(f,1500)})(go,{timeout:4000});
  });
-
- /* ---------- Aid type chips (mirror the type <select>) ---------- */
- var typeFilter=byId('aidTypeFilter'),chips=byId('aidTypeChips');
- if(typeFilter&&chips){
-  function buildChips(){
-   var opts=[].slice.call(typeFilter.options);
-   chips.hidden=opts.length<3;
-   chips.innerHTML=opts.map(function(o){return '<button type="button" data-v="'+safe(o.value)+'" aria-pressed="'+(o.value===typeFilter.value)+'">'+safe(o.value?o.textContent:'الكل')+'</button>'}).join('');
-  }
-  chips.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;typeFilter.value=b.dataset.v;typeFilter.dispatchEvent(new Event('change'));});
-  typeFilter.addEventListener('change',function(){chips.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===typeFilter.value))})});
-  if(window.MutationObserver)new MutationObserver(buildChips).observe(typeFilter,{childList:true});
- }
 
  /* ---------- Pull to refresh (notifications tab, touch screens) ---------- */
  var panel=byId('tab-notifications'),refresh=byId('refreshNotifications');
