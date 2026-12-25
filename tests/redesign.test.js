@@ -377,3 +377,17 @@ test('aid page: kinds, months, receipt sheet, and a note that starts a request',
   assert.deepEqual(state.errors, []);
   await context.close();
 });
+
+test('aid icons follow the written type, including types not used yet', async () => {
+  const { context, page } = await open();
+  const want = { 'شادر': 'tarp shelter', 'غطاء شتوي': 'blanket clothes', 'طقم شتوي': 'jacket clothes', 'بيض دجاج': 'eggs food', 'نقدي': 'cash cash', 'طرد غذائي': 'parcel food',
+    'طرد خضار': 'veg food', 'طرد خضار ودجاج': 'veg food', 'قسيمة شرائية': 'voucher cash', 'مأوى': 'tent shelter', 'طرد مأوى كامل': 'tent shelter', 'مأوى ومستلزمات أخرى': 'tent shelter', 'منديل صلاة': 'prayer clothes',
+    'طرد غذائي مع كيس جناحين ونصف كرتونة بيض': 'parcel food', 'طرد متنوع غذائي وخضروات وصدر دجاج': 'parcel food', 'حقيبة مدرسية وداخلها قرطاسية': 'bag school', 'ملابس شتوية': 'jacket clothes', 'كيلو سمك وكيلو ارز': 'fish food',
+    'مياه شرب': 'water food', 'طرد صحي': 'soap care', 'حقيبة صحية': 'soap care', 'حفاضات أطفال': 'baby care', 'أدوية': 'pills care', 'ربطة خبز': 'bread food', 'لحوم أضاحي': 'meat food', 'فرشات إسفنج': 'mattress clothes', 'أحذية': 'shoes clothes',
+    'كيس طحين': 'sack food', 'حليب أطفال': 'milk food', 'أدوات مطبخ': 'pot other', 'جرة غاز': 'fire other', 'وجبة ساخنة': 'meal food', 'شيء جديد': 'gift other' };
+  const got = await page.evaluate(l => Object.fromEntries(l.map(t => { const k = aidKindOf({ type: t }); return [t, k[2] + ' ' + k[0]]; })), Object.keys(want));
+  assert.deepEqual(got, want);
+  assert.equal(await page.evaluate(() => aidKindOf({ type: 'اسم غير معروف', unit: 'خيمة' })[2]), 'tent', 'the unit helps when the name is unknown');
+  assert.deepEqual(await page.evaluate(() => AID_RULES.filter(r => !AID_ART[r[0]] || !AID_KINDS.some(k => k[0] === r[1])).map(r => r[0])), []);
+  await context.close();
+});

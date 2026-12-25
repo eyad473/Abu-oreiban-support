@@ -255,9 +255,62 @@ function aidSafeText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&'
 function aidDateLabel(raw){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw||''));return m?`${m[3]}/${m[2]}/${m[1]}`:(String(raw||'')||'تاريخ غير محدد')}
 const aidMonthFormat=new Intl.DateTimeFormat('ar-u-nu-latn',{month:'long',year:'numeric',timeZone:'UTC'});
 function aidMonthLabel(raw){const m=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(raw||''));return m?aidMonthFormat.format(new Date(raw+'-15T00:00:00Z')):(String(raw||'')||'تاريخ غير محدد')}
-/* تصنيف المساعدة من اسمها. الترتيب مهم: «طرد مأوى» مأوى لا غذاء، و«طرد صحي» ليس غذاءً. */
-const AID_KINDS=[['cash','نقد وقسائم','cash',/نقد|قسيم|كوبون|مالي/],['school','مدرسة','bag',/مدرس|دراس|قرطاس/],['shelter','مأوى','tent',/ماوى|شادر|شوادر|خيم/],['clothes','ملابس وأغطية','shirt',/غطا|اغطي|بطاني|ملابس|طقم|ترنق|شتو|فرش|منديل|حذا/],['other','أخرى','gift',/صحي|نظاف|دوا|طبي/],['food','غذاء','food',/غذا|خضار|خضرو|بيض|سمك|دجاج|ارز|خبز|مياه|حليب|لحم|طحين|تمر|وجب/]];
-const aidKindOf=x=>{const t=String(x.type||'').replace(/[أإآ]/g,'ا');return AID_KINDS.find(k=>k[3].test(t))||AID_KINDS[4]};
+/* رموز المساعدات. «~» تعني شكلًا مظللًا. */
+const AID_ART={
+ parcel:'~M3.5 11.500h17v9h-17z|M3.5 11.5 2 8.500M20.5 11.500l1.5-3M6.5 11.500V7a1.8 1.8 0 0 1 3.6 0v4.500M8.3 5.200V3M12.5 11.500a3.2 3.2 0 0 1 6.4 0M15.7 8.300c0-1.5.6-2.5 1.8-3',
+ eggs:'~M3 13h18l-1.5 6.5h-15z|M4.3 13c0-3.2 1-5.8 2.6-5.8s2.6 2.6 2.6 5.8M9.4 13c0-3.8 1-7 2.6-7s2.6 3.2 2.6 7M14.5 13c0-3.2 1-5.8 2.6-5.8s2.6 2.6 2.6 5.8',
+ veg:'~M14.5 9.5c2 2 .8 4-1.7 6.2C10 18 5.5 20.5 3.5 20.5c0-2 2.5-6.5 4.8-9.3 2.2-2.5 4.2-3.7 6.2-1.7z|M14.5 9.5c-.5-2.5.5-5 2-6 .8 1.2.9 2.5.5 3.5 1-.4 2.3-.3 3.5.5-1 1.5-3.5 2.5-6 2zM8.8 11.5l1.7 1.7M6.5 15l1.7 1.7',
+ chicken:'~M9.5 14.5C7.5 12.5 7.8 9 10 6.5s6-4 8.5-1.5 1 6.3-1.5 8.5-5.5 3-7.5 1z|M9.5 14.5l-3 3a1.8 1.8 0 1 0-2.2 2.2 1.8 1.8 0 1 0 3.2-.7l3.2-3.2',
+ fish:'~M3 12c2.5-4 6-5.5 9-5.5 2.5 0 4.5 2 6 4L21 8v8l-3-2.5c-1.5 2-3.5 4-6 4-3 0-6.5-1.5-9-5.5z|M7.5 11h.01M11.5 9c1 2 1 4 0 6',
+ meat:'~M12 4.5c5 0 8.5 3 8.5 7 0 5-4 8-8 8-3 0-3.5-2-5.5-3s-3.5-2-3.5-5c0-4 3.5-7 8.5-7z|M16.3 10.5a2.3 2.3 0 1 1-4.6 0 2.3 2.3 0 0 1 4.6 0z',
+ fruit:'~M12 8c-1.5-1.6-7-1.8-7 4.2C5 17 8 21 10 21c1 0 1.3-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8.8 0-6-5.5-5.8-7-4.2z|M12 8c0-2.5 1.2-4.2 3.5-5',
+ bread:'~M5 10.5c-1.5-1-2-2-2-3 0-2 2-3 4-3h10c2 0 4 1 4 3 0 1-.5 2-2 3V19H5z|M9.5 9v3M14.5 9v3',
+ water:'~M12 3c3.5 4 6 7.2 6 10.8a6 6 0 0 1-12 0C6 10.2 8.5 7 12 3z|M9 14.5a3 3 0 0 0 2.5 2.7',
+ milk:'~M7 10l2-4h6l2 4v11H7z|M9 6V3h6v3M7 10h10M10 15h4',
+ oil:'~M8 11c0-2 2-2.5 2-5h4c0 2.5 2 3 2 5v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z|M10 3h4v3h-4zM8 13.5h8v4H8z',
+ sack:'~M8 7c-3 3-4 6-4 9 0 3.5 2 5 4 5h8c2 0 4-1.5 4-5 0-3-1-6-4-9z|M8 7 6.5 3.5h11L16 7zM9.5 14.5h5',
+ can:'~M5.5 5.5C5.5 4.1 8.4 3 12 3s6.5 1.1 6.5 2.5S15.6 8 12 8 5.5 6.9 5.5 5.5z|M5.5 5.5v13c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-13M5.5 11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5M5.5 16c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5',
+ meal:'~M3 12h18c0 3.5-2.5 6.5-6 7.5V21H9v-1.5c-3.5-1-6-4-6-7.5z|M9 8.5c-1-1.5 1-2.5 0-4M14 8.5c-1-1.5 1-2.5 0-4',
+ tent:'~M12 5 2.5 20h19z|M12 5l-1.5-2.5M12 5l1.5-2.5M12 11l-4 9M12 11l4 9',
+ tarp:'~M6.5 5h11L21.5 12.500h-19z|M5 12.500V20M19 12.500V20M12 5v7.500M2.5 12.5 1.5 16M21.5 12.500l1 3.500M3 20h4M17 20h4',
+ blanket:'~M4.5 3.500h15v14h-15z|M4.5 7h15M4.5 14h15M12 8.700l2 1.8-2 1.8-2-1.800zM6 17.500v3M9 17.500v3M12 17.500v3M15 17.500v3M18 17.500v3',
+ mattress:'~M3 13.5 8 8.5h13v5.5l-4 4.5H3z|M3 13.5h14l4-5M17 13.5v5M6.5 16h.01M10 16h.01M13.5 16h.01',
+ jacket:'~M9 3.5 4.5 6l-2 9 3 1L7 11v10h10V11l1.5 5 3-1-2-9L15 3.5l-3 3z|M12 6.5V21M9 15.5h.8M14.2 15.5h.8',
+ shirt:'~M8.5 3 3 6l1.8 4.2L7 9.5V21h10V9.5l2.2.7L21 6l-5.5-3a3.5 3.5 0 0 1-7 0z',
+ prayer:'~M12 2.5c-3.3 0-5 2.5-5 5.5 0 5-3.5 8-4 13h18c-.5-5-4-8-4-13 0-3-1.7-5.5-5-5.5z|M14.6 8c0 1.8-1.2 3.2-2.6 3.2S9.4 9.8 9.4 8s1.2-3 2.6-3 2.6 1.2 2.6 3zM8.5 15c1.5 1.3 5.5 1.3 7 0',
+ shoes:'~M3 8c1.5 1 3.5 1 5 0l5 4.5c2 1.5 8 1 8 4.5v1.5H3z|M3 15.5h18M10.5 10.5 9 12M12.6 12.3l-1.5 1.5',
+ cash:'~M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z|M14.6 12a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0zM6.5 9.5v5M17.5 9.5v5',
+ voucher:'~M3 7h18v3.2a1.8 1.8 0 0 0 0 3.6V17H3v-3.2a1.8 1.8 0 0 0 0-3.6z|M14.5 7v1.5M14.5 11v2M14.5 15.5V17M6.5 12h4.5',
+ bag:'~M6 10a6 6 0 0 1 12 0v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z|M9.5 4.6V3.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.1M9 21v-5h6v5M10 10h4',
+ book:'~M12 6c-2-1.5-5-2-8.5-2v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V4C17 4 14 4.5 12 6z|M12 6v14',
+ pills:'~M5 13.3 13.3 5a4 4 0 0 1 5.7 5.7L10.7 19A4 4 0 0 1 5 13.3z|M9.2 9.2l5.6 5.6',
+ soap:'~M7 11h10v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z|M10 11V8h4v3M12 8V4.5H7.5V6M12 4.5h2.5M12 14c1.3 1.5 1.3 3 0 3.2-1.3-.2-1.3-1.7 0-3.2z',
+ baby:'~M3 6.5h18v4c-3.5 0-6 2.5-6 6.5v1.5H9V17c0-4-2.5-6.5-6-6.5z|M3 8.5h3M18 8.5h3',
+ pot:'~M5 10h14v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z|M2.5 13H5M19 13h2.5M4 10h16M10.5 6.5h3V10h-3z',
+ lamp:'~M9 17c0-2.5-3-3.5-3-7.5a6 6 0 0 1 12 0c0 4-3 5-3 7.5z|M9.5 20h5M12 17v-4.5',
+ fire:'~M12 3c1 4 6 5.5 6 11a6 6 0 0 1-12 0c0-2.5 1.5-4 2.5-5 .5 1.5 1 2 2 2.5C10.5 8 10.5 5.5 12 3z',
+ gift:'~M4 11h16v9.5H4z|M3 7.5h18V11H3zM12 7.5v13M12 7.5C10 3 5.5 4 7.5 7.5M12 7.5c2-4.5 6.5-3.5 4.5 0'
+};
+const AID_KINDS=[['food','غذاء','fruit'],['shelter','مأوى','tent'],['clothes','ملابس وأغطية','shirt'],['cash','نقد وقسائم','cash'],['school','مدرسة','bag'],['care','صحة ونظافة','soap'],['other','أخرى','gift']];
+/* [الرمز، الصنف، الكلمات]. تُقارن بعد توحيد الحروف (أ/إ/آ=ا، ة=ه، ى=ي)، وأول سطر مطابق يفوز،
+   لذلك الأخص قبل الأعم. لإضافة نوع جديد يكفي سطر هنا. */
+const AID_RULES=[
+ ['voucher','cash',/قسيم|قسايم|قسائم|كوبون/],['cash','cash',/نقد|مالي|كاش|مبلغ/],
+ ['baby','care',/حفاض|حفاظ|بامبرز|فوط اطفال/],['soap','care',/صحي|نظاف|صابون|شامبو|معقم|منظف|كلور|مناديل|فرشاه/],['pills','care',/دواء|ادويه|علاج|طبي|اسعاف|فيتامين/],
+ ['tarp','shelter',/شادر|شوادر|نايلون|مشمع/],['tent','shelter',/ماوي|خيم|ايواء|كرفان/],
+ ['pot','other',/طنجر|طناجر|اواني|مطبخ|صحون/],['lamp','other',/لمب|اضاءه|كشاف|بطاري|شاحن|طاقه/],['fire','other',/غاز|حطب|مدفا|مدافئ|فحم|موقد/],
+ ['bag','school',/مدرسي|دراسي|حقيب|شنط/],['book','school',/قرطاس|دفتر|دفاتر|كتب|اقلام/],
+ ['mattress','clothes',/فرشه|فرشات|فراش|مرتبه|مراتب|حصير/],['blanket','clothes',/غطا|اغطيه|بطاني|حرامات|لحاف|مخد|وساد/],['prayer','clothes',/منديل|صلاه|حجاب/],
+ ['shoes','clothes',/حذاء|احذيه|بوط|جزم|شبشب|صندل|جوارب/],['jacket','clothes',/طقم|ترنق|ترنج|ترينج|جاكيت|معطف|شتوي|بيجام/],['shirt','clothes',/ملابس|كسوه|قميص|بنطال|بلوز|كنزه/],
+ ['parcel','food',/طرد.*غذا|سله|تموين|متنوع/],['meal','food',/وجب|طعام|تكيه|طبيخ|افطار|سحور/],['eggs','food',/بيض/],['veg','food',/خضار|خضرو|بندور|بطاطا|خيار|بصل/],
+ ['fish','food',/سمك|اسماك/],['chicken','food',/دجاج|جناح|فروج/],['meat','food',/لحم|لحوم|اضاحي|اضحيه/],['fruit','food',/فواكه|فاكهه|تفاح|برتقال|موز|تمور|تمر( |$)/],
+ ['bread','food',/خبز|مخبوز|كعك|معجنات/],['water','food',/مياه|(^| )(ال)?ماء( |$)|مويه/],['milk','food',/حليب|لبن|جبن/],['oil','food',/زيت/],['can','food',/معلب|فول|حمص|تونا|تونه/],
+ ['sack','food',/ارز|(^| )رز( |$)|طحين|دقيق|سكر|عدس|شعيريه|معكرون/],['parcel','food',/غذا/]
+];
+const aidNorm=v=>String(v||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+/* الاسم أولًا، وإن لم يُعرف فالوحدة ثم المحتويات. */
+function aidKindOf(x){for(const v of [x.type,x.unit,x.details]){const t=aidNorm(v),r=t&&AID_RULES.find(k=>k[2].test(t));if(r)return [r[1],'',r[0]]}return ['other','','gift']}
+const aidArt=n=>`<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-art="${n}">${AID_ART[n].split('|').map(d=>d[0]==='~'?`<path class="pi-tint" d="${d.slice(1)}"/>`:`<path d="${d}"/>`).join('')}</svg>`;
 const aidIcon=n=>`<svg class="pi" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
 let aidKind='',aidMonth='';
 const aidTimes=n=>n===1?'عملية استلام واحدة':n===2?'عمليتا استلام':n<=10?n+' عمليات استلام':n+' عملية استلام';
@@ -280,7 +333,7 @@ function aidHero(){
  const last=keys.at(-1);if(last&&last>`${y}-${String(m).padStart(2,'0')}`){y=+last.slice(0,4);m=+last.slice(5)}
  for(let i=0;i<6;i++){const key=`${y}-${String(m).padStart(2,'0')}`;if(keys.length&&key<keys[0]&&months.length>=4)break;months.unshift(key);if(!--m){m=12;y--}}
  const max=Math.max(1,...months.map(v=>counts[v]||0)),old=keys.length&&keys[0]<months[0];
- box.innerHTML=`<button type="button" class="aid-last" data-aid="${aidRecords.indexOf(x)}" data-kind="${k[0]}"><span class="row-ico">${aidIcon(k[2])}</span><span class="aid-last-text"><small>آخر استلام</small><b>${aidSafeText(x.type||'مساعدة')}</b><small>${aidSafeText(aidWhen(x.date))}</small></span>${aidIcon('back')}</button>`+
+ box.innerHTML=`<button type="button" class="aid-last" data-aid="${aidRecords.indexOf(x)}" data-kind="${k[0]}"><span class="row-ico">${aidArt(k[2])}</span><span class="aid-last-text"><small>آخر استلام</small><b>${aidSafeText(x.type||'مساعدة')}</b><small>${aidSafeText(aidWhen(x.date))}</small></span>${aidIcon('back')}</button>`+
  (dated.length?`<div class="aid-chart"><p><b>${aidRecords.length}</b> ${aidTimes(aidRecords.length).replace(/^\d+ /,'')}<small>${old?'الرسم لآخر 6 أشهر':'اضغط على شهر لعرضه'}</small></p><div class="aid-bars" role="group" aria-label="عمليات الاستلام حسب الشهر">${months.map((v,i)=>`<button type="button" data-month="${v}" aria-pressed="false" aria-label="${aidSafeText(aidMonthLabel(v))}: ${counts[v]?aidTimes(counts[v]):'لا يوجد استلام'}"${counts[v]?'':' disabled'}><b>${counts[v]||0}</b><i style="--h:${((counts[v]||0)/max).toFixed(3)};--i:${i}"></i><span>${aidSafeText(aidShortMonth.format(new Date(v+'-15T00:00:00Z')))}</span></button>`).join('')}</div></div>`:'');
 }
 function aidRender(){
@@ -288,7 +341,7 @@ function aidRender(){
  aidRecords.forEach(x=>{const k=aidKindOf(x)[0];per[k]=(per[k]||0)+1});if(aidKind&&!per[aidKind])aidKind='';if(aidMonth&&!aidRecords.some(x=>String(x.date||'').startsWith(aidMonth)))aidMonth='';
  const kinds=AID_KINDS.filter(k=>per[k[0]]).sort((a,b)=>per[b[0]]-per[a[0]]);
  $('aidKinds').hidden=kinds.length<2;
- const key=JSON.stringify(per);if($('aidKinds').dataset.key!==key){$('aidKinds').dataset.key=key;$('aidKinds').innerHTML=`<button type="button" data-v="">الكل<small>${total}</small></button>`+kinds.map(k=>`<button type="button" data-v="${k[0]}" data-kind="${k[0]}">${aidIcon(k[2])}${k[1]}<small>${per[k[0]]}</small></button>`).join('')}
+ const key=JSON.stringify(per);if($('aidKinds').dataset.key!==key){$('aidKinds').dataset.key=key;$('aidKinds').innerHTML=`<button type="button" data-v="">الكل<small>${total}</small></button>`+kinds.map(k=>`<button type="button" data-v="${k[0]}" data-kind="${k[0]}">${aidArt(k[2])}${k[1]}<small>${per[k[0]]}</small></button>`).join('')}
  $('aidKinds').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===aidKind)));
  $('aidHero').querySelectorAll('[data-month]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.month===aidMonth)));$('aidHero').classList.toggle('is-filtered',Boolean(aidMonth));
  const rows=aidRecords.filter(x=>(!aidKind||aidKindOf(x)[0]===aidKind)&&(!aidMonth||String(x.date||'').startsWith(aidMonth))&&(!query||[x.type,x.reference,x.quantity,x.unit,x.details,x.beneficiaryName].some(v=>String(v??'').toLocaleLowerCase('ar').includes(query))));
@@ -299,13 +352,13 @@ function aidRender(){
  let last=null;list.className='';list.innerHTML=rows.map((x,i)=>{
   const m=String(x.date||'').slice(0,7),k=aidKindOf(x),qty=aidQty(x),who=aidFor(x);let head='';
   if(m!==last){last=m;head=`<h3 class="aid-month"><span>${aidSafeText(aidMonthLabel(m))}</span><small>${inMonth[m]}</small></h3>`}
-  return head+`<button type="button" class="aid-entry" data-aid="${aidRecords.indexOf(x)}" data-kind="${k[0]}" style="--i:${Math.min(i,8)}"><span class="row-ico">${aidIcon(k[2])}</span><span class="aid-entry-info"><b>${aidSafeText(x.type||'مساعدة')}</b><small>${aidSafeText(aidWhen(x.date))}</small>${who?`<small class="aid-who">${aidIcon('people')}${aidSafeText(who)}</small>`:''}</span>${qty?`<span class="aid-qty">${aidSafeText(qty)}</span>`:''}</button>`;
+  return head+`<button type="button" class="aid-entry" data-aid="${aidRecords.indexOf(x)}" data-kind="${k[0]}" style="--i:${Math.min(i,8)}"><span class="row-ico">${aidArt(k[2])}</span><span class="aid-entry-info"><b>${aidSafeText(x.type||'مساعدة')}</b><small>${aidSafeText(aidWhen(x.date))}</small>${who?`<small class="aid-who">${aidIcon('people')}${aidSafeText(who)}</small>`:''}</span>${qty?`<span class="aid-qty">${aidSafeText(qty)}</span>`:''}</button>`;
  }).join('');
 }
 /* بطاقة الاستلام: كل ما هو مسجّل عن هذه المساعدة. */
 function openAidReceipt(x){
  const k=aidKindOf(x),items=aidContents(x),qty=aidQty(x),who=aidFor(x),ref=String(x.reference||'').trim(),sheet=$('aidSheet');
- sheet.innerHTML=`<div class="aid-receipt" data-kind="${k[0]}"><header><button type="button" class="icon-btn" id="aidSheetClose" aria-label="إغلاق">${aidIcon('close')}</button><span class="row-ico">${aidIcon(k[2])}</span><h2 id="aidSheetTitle">${aidSafeText(x.type||'مساعدة')}</h2><p>${aidSafeText(aidWhen(x.date))}</p><span class="aid-stamp">${aidIcon('check')}تم الاستلام</span></header>
+ sheet.innerHTML=`<div class="aid-receipt" data-kind="${k[0]}"><header><button type="button" class="icon-btn" id="aidSheetClose" aria-label="إغلاق">${aidIcon('close')}</button><span class="row-ico">${aidArt(k[2])}</span><h2 id="aidSheetTitle">${aidSafeText(x.type||'مساعدة')}</h2><p>${aidSafeText(aidWhen(x.date))}</p><span class="aid-stamp">${aidIcon('check')}تم الاستلام</span></header>
  <div class="aid-receipt-body">${items.length?`<h3>المحتويات</h3><ul>${items.map((v,i)=>`<li style="--i:${i}">${aidIcon('check')}<span>${aidSafeText(v)}</span></li>`).join('')}</ul>`:''}<dl>${qty?`<div><dt>${/₪$/.test(qty)?'المبلغ':'الكمية'}</dt><dd>${aidSafeText(qty)}</dd></div>`:''}<div><dt>التاريخ</dt><dd dir="ltr">${aidSafeText(aidDateLabel(x.date))}</dd></div>${who?`<div><dt>المستفيد</dt><dd>${aidSafeText(who)}</dd></div>`:''}${ref?`<div><dt>الرقم المرجعي</dt><dd><span dir="ltr">${aidSafeText(ref)}</span><button type="button" class="text-btn" id="aidCopy">نسخ</button></dd></div>`:''}</dl><button type="button" class="btn secondary" id="aidAsk">${aidIcon('question')}لدي ملاحظة على هذا الاستلام</button></div></div>`;
  $('aidSheetClose').onclick=()=>sheet.close();
  if(ref)$('aidCopy').onclick=async()=>{try{await navigator.clipboard.writeText(ref);$('aidCopy').textContent='تم النسخ'}catch(e){$('aidCopy').textContent='تعذر النسخ'}};
