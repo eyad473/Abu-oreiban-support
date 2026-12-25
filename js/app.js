@@ -75,6 +75,7 @@ document.querySelectorAll('[data-go-tab]').forEach(button=>button.addEventListen
 // اختصارات الرئيسية: تفتح نموذج الطلب على النوع المختار مباشرة.
 document.querySelectorAll('[data-quick-type]').forEach(b=>b.addEventListener('click',()=>{
  tab('request');document.querySelector(`.req-type[data-type="${b.dataset.quickType}"]`).click();
+ if(!document.querySelector('.req-step[data-step="1"]').classList.contains('hidden'))$('reqNext').click(); /* النوع اختير من الرئيسية */
 }));
 
 // Resident fund status is fetched from the official Worker, never calculated from local family data.

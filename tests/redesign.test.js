@@ -272,6 +272,7 @@ test('sending a request: the scene waits for the server, shows the number, and l
   const { context, page, state } = await open();
   await page.click('.nav [data-tab="request"]');
   await page.click('.req-type[data-type="طلب مساعدة"]');
+  await page.click('#reqNext');
   await page.waitForSelector('#reqIdeas button');
   await page.click('#reqIdeas button >> nth=0');
   assert.notEqual(await page.inputValue('#subject'), '');

@@ -140,7 +140,10 @@ test('request form: steps, validation, draft and submission', async () => {
   const { context, page, submitted, errors } = await open();
   await page.click('.nav [data-tab="request"]');
   await page.click('.req-type[data-type="شكوى"]');
-  await page.waitForSelector('.req-step[data-step="2"]:not(.hidden)');
+  await page.waitForTimeout(400);
+  assert.ok(await page.isVisible('.req-step[data-step="1"]'), 'choosing a type does not leave the page');
+  await page.click('#reqNext');
+  assert.ok(await page.isVisible('.req-step[data-step="2"]'));
   await page.click('#reqNext');
   assert.ok(await page.isVisible('.req-step[data-step="2"]'), 'blocked on empty fields');
   assert.notEqual(await page.textContent('#subjectError'), '');
@@ -160,7 +163,7 @@ test('request form: steps, validation, draft and submission', async () => {
 
   await page.click('.nav [data-tab="request"]');
   await page.click('.req-type[data-type="شكوى"]');
-  await page.waitForTimeout(400);
+  await page.click('#reqNext');
   await page.click('#reqNext');
   await page.click('#submitBtn');
   await page.waitForSelector('#ticketResult .ticket');
