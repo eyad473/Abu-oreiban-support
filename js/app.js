@@ -22,7 +22,7 @@ async function loadOfficialAnnouncements(){
   const b=await r.json();if(!r.ok||!b.ok)throw Error(safeServerError(b,r.status,'تعذر تحميل الإعلانات'));
   const items=Array.isArray(b.items)?b.items:[];
   if(!items.length){const html='<div class="announcement-empty"><b>لا توجد إعلانات منشورة حالياً</b>ستظهر هنا التعميمات والتنويهات الرسمية فور اعتمادها ونشرها من إدارة المخيم.</div>';if(html!==announcementsRenderedMarkup){box.innerHTML=html;announcementsRenderedMarkup=html;}return;}
-  const html='<div class="announcement-list">'+items.map(a=>{const p=a.priority==='عاجل'?'urgent':a.priority==='مهم'?'important':'normal';const d=Number(a.publishedAt||a.createdAt||0);const date=d&&Number.isFinite(d)&&Number.isFinite(new Date(d).getTime())?announcementDateLong.format(new Date(d)):'إعلان رسمي';return `<article class="announcement-item priority-${p}"><h4>${esc(a.title)}</h4><p>${esc(a.body)}</p><div class="announcement-meta"><span class="announcement-tag">${esc(a.category||'تعميم')}</span><span>${esc(date)}</span>${a.expiresAt&&Number.isFinite(new Date(Number(a.expiresAt)).getTime())?'<span>· صالح حتى '+esc(announcementDateShort.format(new Date(Number(a.expiresAt))))+'</span>':''}</div></article>`}).join('')+'</div>';
+  const html='<div class="announcement-list">'+items.map(a=>{const p=a.priority==='عاجل'?'urgent':a.priority==='مهم'?'important':'normal';const d=Number(a.publishedAt||a.createdAt||0);const date=d&&Number.isFinite(d)&&Number.isFinite(new Date(d).getTime())?announcementDateLong.format(new Date(d)):'إعلان رسمي';return `<article class="announcement-item priority-${p}"><h4>${esc(a.title)}</h4><p${String(a.body||'').length>150||String(a.body||'').split('\n').length>4?' class="is-clamped"':''}>${esc(a.body)}</p>${String(a.body||'').length>150||String(a.body||'').split('\n').length>4?'<button type="button" class="text-btn" data-more aria-expanded="false">قراءة المزيد</button>':''}<div class="announcement-meta"><span class="announcement-tag">${esc(a.category||'تعميم')}</span><span>${esc(date)}</span>${a.expiresAt&&Number.isFinite(new Date(Number(a.expiresAt)).getTime())?'<span>· صالح حتى '+esc(announcementDateShort.format(new Date(Number(a.expiresAt))))+'</span>':''}</div></article>`}).join('')+'</div>';
   if(html!==announcementsRenderedMarkup){box.innerHTML=html;announcementsRenderedMarkup=html;}
  }catch(e){if(announcementsRenderedMarkup===null){box.innerHTML='<div class="announcement-empty"><b>تعذر تحميل الإعلانات حالياً</b>تحقق من الاتصال بالإنترنت، ثم أعد فتح البوابة.</div>';}}finally{announcementsLoading=false;}
 }
@@ -79,6 +79,16 @@ document.querySelectorAll('[data-quick-type]').forEach(b=>b.addEventListener('cl
 }));
 
 // Resident fund status is fetched from the official Worker, never calculated from local family data.
+/* التحية ومشهد السماء بحسب ساعة غزة: نهار، غروب/فجر، ليل. */
+function greetByTime(){
+ const now=new Date(),hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Gaza',hour:'2-digit',hourCycle:'h23'}).format(now));
+ $('helloTime').textContent=hour>=4&&hour<12?'صباح الخير':'مساء الخير';
+ $('helloDate').textContent=new Intl.DateTimeFormat('ar-u-nu-latn',{timeZone:'Asia/Gaza',weekday:'long',day:'numeric',month:'long'}).format(now);
+ $('portalHeader').dataset.sky=hour>=7&&hour<16?'day':(hour>=5&&hour<7)||(hour>=16&&hour<18)?'dusk':'night';
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)greetByTime()});
+/* الحلقة: نسبة المدفوع من المطلوب. */
+function fundRing(paid,required){const p=Number(required)>0?Math.min(100,Math.round(Number(paid||0)/Number(required)*100)):null;$('fundRing').style.setProperty('--p',p||0);$('fundPercent').textContent=p===null?'—':p+'%'}
 function residentFundCurrentMonth(){const d=new Date();const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Gaza',year:'numeric',month:'2-digit'}).formatToParts(d);const year=parts.find(x=>x.type==='year')?.value||'2026',month=parts.find(x=>x.type==='month')?.value||'11';return `${year}-${month}`<'2026-11'?'2026-11':`${year}-${month}`}
 let residentFundRequest=0,residentFundSession='';
 async function loadResidentFund({silent=false}={}){
@@ -105,6 +115,7 @@ async function loadResidentFund({silent=false}={}){
   if(!r.ok||!data.ok||data.month!==month)throw Error(data.error||'تعذر تحديث حالة المساهمة');
   const money=n=>n==null?'—':(Number(n)/100).toFixed(2)+' ₪';
   $('residentFundRequired').textContent=money(data.requiredAgorot);$('residentFundPaid').textContent=money(data.paidAgorot);$('residentFundRemaining').textContent=money(data.remainingAgorot);
+  fundRing(data.paidAgorot,data.requiredAgorot);
   const state=data.status;card.dataset.loaded='1';
   card.classList.remove('fund-paid','fund-unpaid','fund-partial');
   if(['paid','unpaid','partial'].includes(state))card.classList.add('fund-'+state);
@@ -116,7 +127,7 @@ async function loadResidentFund({silent=false}={}){
   return data;
  }catch(e){if(request!==residentFundRequest||token!==supportSessionToken)return null;
   if(silent&&card.dataset.loaded)return null; /* تحديث صامت تعثّر: تبقى آخر حالة مؤكدة */
-  card.classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
+  card.classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—';fundRing()}
  finally{
   clearTimeout(timeout);
   if(request===residentFundRequest&&token===supportSessionToken){
@@ -308,8 +319,16 @@ const AID_RULES=[
  ['sack','food',/ارز|(^| )رز( |$)|طحين|دقيق|سكر|عدس|شعيريه|معكرون/],['parcel','food',/غذا/]
 ];
 const aidNorm=v=>String(v||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
-/* الاسم أولًا، وإن لم يُعرف فالوحدة ثم المحتويات. */
-function aidKindOf(x){for(const v of [x.type,x.unit,x.details]){const t=aidNorm(v),r=t&&AID_RULES.find(k=>k[2].test(t));if(r)return [r[1],'',r[0]]}return ['other','','gift']}
+const AID_NAMES={parcel:'طرد غذائي',eggs:'بيض',veg:'خضار',fruit:'فواكه',chicken:'دجاج',meat:'لحوم',fish:'سمك',bread:'خبز',water:'مياه',milk:'حليب وأجبان',oil:'زيت',sack:'طحين وأرز',can:'معلبات',meal:'وجبة',tarp:'شادر',tent:'خيمة',blanket:'غطاء',mattress:'فرشات',jacket:'طقم شتوي',shirt:'ملابس',prayer:'منديل صلاة',shoes:'أحذية',cash:'نقدي',voucher:'قسيمة',bag:'حقيبة',book:'قرطاسية',pills:'أدوية',soap:'نظافة',baby:'حفاضات',pot:'أدوات مطبخ',lamp:'إضاءة',fire:'غاز وتدفئة',gift:'هدية'};
+/* رمز اختارته الأسرة بنفسها لاسم مساعدة. يُحفظ على هذا الجهاز ويسبق التعرّف التلقائي. */
+const AID_ICONS_KEY='abuOreibanAidIcons';
+let aidChosen={};try{aidChosen=JSON.parse(localStorage.getItem(AID_ICONS_KEY)||'{}')||{}}catch(e){aidChosen={}}
+const aidArtKind=art=>(AID_RULES.find(r=>r[0]===art)||['','other'])[1];
+const aidKey=x=>aidNorm(x.type).trim();
+function chooseAidIcon(x,art){if(art)aidChosen[aidKey(x)]=art;else delete aidChosen[aidKey(x)];try{localStorage.setItem(AID_ICONS_KEY,JSON.stringify(aidChosen))}catch(e){}aidHero();aidRender()}
+/* اختيار الأسرة، ثم الاسم، ثم الوحدة، ثم المحتويات. */
+function aidKindOf(x){const own=aidChosen[aidKey(x)];if(own&&Object.hasOwn(AID_ART,own))return [aidArtKind(own),'',own];return aidGuess(x)}
+function aidGuess(x){for(const v of [x.type,x.unit,x.details]){const t=aidNorm(v),r=t&&AID_RULES.find(k=>k[2].test(t));if(r)return [r[1],'',r[0]]}return ['other','','gift']}
 const aidArt=n=>`<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-art="${n}">${AID_ART[n].split('|').map(d=>d[0]==='~'?`<path class="pi-tint" d="${d.slice(1)}"/>`:`<path d="${d}"/>`).join('')}</svg>`;
 const aidIcon=n=>`<svg class="pi" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
 let aidKind='',aidMonth='';
@@ -358,15 +377,18 @@ function aidRender(){
 /* بطاقة الاستلام: كل ما هو مسجّل عن هذه المساعدة. */
 function openAidReceipt(x){
  const k=aidKindOf(x),items=aidContents(x),qty=aidQty(x),who=aidFor(x),ref=String(x.reference||'').trim(),sheet=$('aidSheet');
- sheet.innerHTML=`<div class="aid-receipt" data-kind="${k[0]}"><header><button type="button" class="icon-btn" id="aidSheetClose" aria-label="إغلاق">${aidIcon('close')}</button><span class="row-ico">${aidArt(k[2])}</span><h2 id="aidSheetTitle">${aidSafeText(x.type||'مساعدة')}</h2><p>${aidSafeText(aidWhen(x.date))}</p><span class="aid-stamp">${aidIcon('check')}تم الاستلام</span></header>
+ sheet.innerHTML=`<div class="aid-receipt" data-kind="${k[0]}"><header><button type="button" class="icon-btn" id="aidSheetClose" aria-label="إغلاق">${aidIcon('close')}</button><button type="button" class="aid-icon-edit" id="aidIconEdit" aria-expanded="false" aria-controls="aidIcons"><span class="row-ico">${aidArt(k[2])}</span><small>${aidIcon('edit')}${k[2]==='gift'?'اختر رمزًا مناسبًا':'تغيير الرمز'}</small></button><h2 id="aidSheetTitle">${aidSafeText(x.type||'مساعدة')}</h2><p>${aidSafeText(aidWhen(x.date))}</p><span class="aid-stamp">${aidIcon('check')}تم الاستلام</span></header>
+ <div class="aid-icons" id="aidIcons" hidden><p>يُحفظ اختيارك على هذا الهاتف، لكل المساعدات بهذا الاسم.</p><div>${Object.keys(AID_ART).map(n=>`<button type="button" data-art-pick="${n}" data-kind="${aidArtKind(n)}" aria-pressed="${n===k[2]}"><span class="row-ico">${aidArt(n)}</span>${AID_NAMES[n]}</button>`).join('')}</div>${aidChosen[aidKey(x)]?'<button type="button" class="text-btn" data-art-pick="">الرجوع إلى الرمز التلقائي</button>':''}</div>
  <div class="aid-receipt-body">${items.length?`<h3>المحتويات</h3><ul>${items.map((v,i)=>`<li style="--i:${i}">${aidIcon('check')}<span>${aidSafeText(v)}</span></li>`).join('')}</ul>`:''}<dl>${qty?`<div><dt>${/₪$/.test(qty)?'المبلغ':'الكمية'}</dt><dd>${aidSafeText(qty)}</dd></div>`:''}<div><dt>التاريخ</dt><dd dir="ltr">${aidSafeText(aidDateLabel(x.date))}</dd></div>${who?`<div><dt>المستفيد</dt><dd>${aidSafeText(who)}</dd></div>`:''}${ref?`<div><dt>الرقم المرجعي</dt><dd><span dir="ltr">${aidSafeText(ref)}</span><button type="button" class="text-btn" id="aidCopy">نسخ</button></dd></div>`:''}</dl><button type="button" class="btn secondary" id="aidAsk">${aidIcon('question')}لدي ملاحظة على هذا الاستلام</button></div></div>`;
  $('aidSheetClose').onclick=()=>sheet.close();
+ $('aidIconEdit').onclick=()=>{const p=$('aidIcons');p.hidden=!p.hidden;$('aidIconEdit').setAttribute('aria-expanded',String(!p.hidden))};
+ $('aidIcons').onclick=e=>{const b=e.target.closest('[data-art-pick]');if(!b)return;chooseAidIcon(x,b.dataset.artPick);openAidReceipt(x);$('aidIconEdit').focus();toast('تم حفظ الرمز')};
  if(ref)$('aidCopy').onclick=async()=>{try{await navigator.clipboard.writeText(ref);$('aidCopy').textContent='تم النسخ'}catch(e){$('aidCopy').textContent='تعذر النسخ'}};
  $('aidAsk').onclick=()=>{sheet.close();const line=`بخصوص استلام «${x.type||'مساعدة'}» بتاريخ ${aidDateLabel(x.date)}${ref?`، الرقم المرجعي ${ref}`:''}:\n`,s=$('subject'),t=$('message'),fresh=!s.value.trim()&&!t.value.trim();
   tab('request');if(fresh)document.querySelector('.req-type[data-type="استفسار"]').click();
   if(!s.value.trim())s.value=`ملاحظة على استلام ${x.type||'مساعدة'}`.slice(0,160);if(!t.value.includes(line.trim()))t.value=t.value.trim()?t.value.trimEnd()+'\n'+line:line; /* لا نمسح مسودة موجودة */
   [s,t].forEach(e=>e.dispatchEvent(new Event('input',{bubbles:true})));if(!document.querySelector('.req-step[data-step="1"]').classList.contains('hidden'))$('reqNext').click();t.focus()};
- sheet.showModal();sheet.scrollTop=0;
+ if(!sheet.open)sheet.showModal();sheet.scrollTop=0;
 }
 function closeAidSheet(){if($('aidSheet').open)$('aidSheet').close()}
 async function aidLoad(force=false){
@@ -438,6 +460,7 @@ function renderNotifications(){
  const pendingCount=$('homePendingCount');if(pendingCount)pendingCount.textContent=ready?String(familyRequests.filter(x=>!isCompletedRequest(x.status)).length):'—';
  const unreadCount=$('homeUnreadCount');if(unreadCount)unreadCount.textContent=ready?String(n):'—';
  const homeState=$('homeDataState');if(homeState)homeState.textContent=!navigator.onLine?'أنت بدون إنترنت، وقد لا تكون المعلومات محدثة.':!ready?'جارٍ تحميل آخر التحديثات…':n?countLabel(n,['تحديث','تحديثان','تحديثات','تحديثًا'])+' بانتظار اطلاعك.':'لا جديد على طلباتك الآن.';
+ $('homeLatestUpdate').dataset.kind=!navigator.onLine||!ready?'other':n?'idea':'help';$('homeLatestUpdate').classList.toggle('has-news',ready&&n>0);
  const requestStatus=$('homeRequestStatus');if(requestStatus){const pending=familyRequests.filter(x=>!isCompletedRequest(x.status)).length;requestStatus.textContent=!ready?'بانتظار تحميل الطلبات':familyRequests.length?(pending?pending+' قيد المتابعة':'لا توجد طلبات قيد المتابعة'):'لا توجد طلبات مسجلة';}
  const latest=$('homeLatestText');if(latest){const updated=[...familyRequests].sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0))[0];latest.textContent=!ready?'سيظهر آخر تحديث بعد تحميل طلباتك.':updated?(String(updated.staffReply||'').trim()?'ورد رد من الإدارة على طلبك رقم '+(updated.ticketNo||''):'حالة طلبك رقم '+(updated.ticketNo||'')+': '+statusInfo(updated.status).label):'لا توجد طلبات مسجلة حالياً.';}
 }
@@ -446,7 +469,7 @@ function isCompletedRequest(status){return /تم\s*الحل|محلول|مكتم�
 let activeRequestStatusFilter='all';
 $('requestStatusFilter').addEventListener('change',e=>{activeRequestStatusFilter=e.target.value;applyNotificationFilters()});
 $('requestSort').addEventListener('change',renderNotifications);
-$('homeRefreshRequests').addEventListener('click',async()=>{const button=$('homeRefreshRequests');if(!navigator.onLine){toast('لا يمكن تحديث الملخص دون اتصال بالإنترنت','err');return;}if(!supportSessionToken){toast('يرجى التحقق من الهوية أولاً','err');return;}button.disabled=true;button.textContent='جارٍ التحديث…';try{await refreshFamilyNotifications();renderNotifications();}finally{button.disabled=false;button.textContent='تحديث الملخص';}});
+$('homeRefreshRequests').addEventListener('click',async()=>{const button=$('homeRefreshRequests');if(!navigator.onLine){toast('لا يمكن تحديث الملخص دون اتصال بالإنترنت','err');return;}if(!supportSessionToken){toast('يرجى التحقق من الهوية أولاً','err');return;}button.disabled=true;button.classList.add('is-busy');try{await refreshFamilyNotifications();renderNotifications();toast('تم تحديث الملخص')}finally{button.disabled=false;button.classList.remove('is-busy')}});
 let activeNotificationFilter='all';
 function applyNotificationFilters(){
  const list=$('notificationList');if(!list)return;
@@ -723,7 +746,7 @@ function renderFamily(f){
  const familyDetails=familyExtra.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
  const familyId=firstValue(fields,['رقم هوية الأسرة'])||String(f.familyId||$('familyId').value.trim());
  const phone=firstValue(fields,['رقم الجوال'])||firstValue(f.members?.[0],['رقم الجوال']);
- $('portalGreeting').textContent='أهلاً بك، '+familyName;$('homeFamilyCount').textContent=String(Number(f.count||f.members?.length||0));
+ $('portalGreeting').textContent=familyName;greetByTime();$('homeFamilyCount').textContent=String(Number(f.count||f.members?.length||0));
  cardPrivateFields={id:String(familyId||''),phone:String(phone||'')};$('digitalFamilyName').textContent=familyName;$('digitalFamilyId').textContent=String(familyId||'—');$('digitalFamilyCount').textContent=membersLabel(f.count||f.members?.length);$('digitalFamilyPhone').textContent=String(phone||'—');
  $('familyResult').className='result show';
  const chevron='<svg class="pi" aria-hidden="true" focusable="false"><use href="#i-down"/></svg>';
@@ -794,7 +817,7 @@ function drawFamilyStars(count){
 }
 function showVerificationSuccess(name){
  const overlay=$('verifyOverlay'),count=Number(verifiedFamily?.count||verifiedFamily?.members?.length||0);
- $('welcomeName').textContent=name||'أهلاً بك';$('portalGreeting').textContent=name?`أهلاً بك، ${name}`:'أهلاً وسهلاً بك';
+ $('welcomeName').textContent=name||'أهلاً بك';$('portalGreeting').textContent=name||'أهلاً وسهلاً بك';
  $('welcomeCount').textContent=count>1?'نجمة لكل فرد من أسرتك: '+membersLabel(count):'جارٍ فتح بوابة أسرتك…';
  drawFamilyStars(count);overlay.classList.remove('leaving');overlay.classList.add('show');$('verifyEnter').focus({preventScroll:true});
  return new Promise(resolve=>{
@@ -996,7 +1019,8 @@ let fontLevel=0;function setFont(){document.documentElement.style.fontSize={'-2'
 $('fontLarger').addEventListener('click',()=>{fontLevel=Math.min(2,fontLevel+1);setFont()});$('fontSmaller').addEventListener('click',()=>{fontLevel=Math.max(-2,fontLevel-1);setFont()});$('fontReset').addEventListener('click',()=>{fontLevel=0;setFont()});
 $('contrastToggle').addEventListener('click',e=>{document.body.classList.toggle('high-contrast');e.currentTarget.setAttribute('aria-pressed',String(document.body.classList.contains('high-contrast')))});
 $('motionToggle').addEventListener('click',e=>{document.body.classList.toggle('reduce-motion');e.currentTarget.setAttribute('aria-pressed',String(document.body.classList.contains('reduce-motion')))});
-function readAnnouncements(){const text=$('announcementsContent')?.innerText?.trim()||'لا توجد إعلانات منشورة حالياً';if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){toast('ميزة القراءة الصوتية غير مدعومة في هذا المتصفح','err');return}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='ar';utterance.rate=.9;window.speechSynthesis.speak(utterance)}
+$('announcementsContent').addEventListener('click',e=>{const b=e.target.closest('[data-more]');if(!b)return;const open=b.previousElementSibling.classList.toggle('is-clamped')===false;b.textContent=open?'عرض أقل':'قراءة المزيد';b.setAttribute('aria-expanded',String(open))});
+function readAnnouncements(){const text=[...document.querySelectorAll('#announcementsContent :is(h4,p)')].map(x=>x.textContent.trim()).join('. ')||'لا توجد إعلانات منشورة حالياً';if(!('speechSynthesis'in window)||!('SpeechSynthesisUtterance'in window)){toast('ميزة القراءة الصوتية غير مدعومة في هذا المتصفح','err');return}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='ar';utterance.rate=.9;window.speechSynthesis.speak(utterance)}
 $('readAnnouncements').addEventListener('click',readAnnouncements);
 function finishSessionCheck(){document.documentElement.classList.remove('session-checking');$('sessionBoot')?.setAttribute('hidden','');}
 function showSessionRetry(){ $('sessionBootTitle').textContent='تعذر الاتصال بالخادم';$('sessionBootText').textContent='احتفظنا بجلسة الدخول. تحقق من اتصال الإنترنت ثم أعد المحاولة.';$('sessionBootSpinner').style.display='none';$('sessionBootRetry').style.display='inline-block'; }
@@ -1007,7 +1031,7 @@ async function restoreSupportSession(){
  try{
   const b=await api('/support/lookup',{});
   verifiedFamily={...b.family,familyId:b.family.fields?.['رقم هوية الأسرة']||'',phone:b.family.fields?.['رقم الجوال']||b.family.members?.[0]?.['رقم الجوال']||''};loadReadNotifications();
-  renderFamily(b.family);$('portalGreeting').textContent=b.family.name?`أهلاً بك، ${b.family.name}`:'أهلاً وسهلاً بك';
+  renderFamily(b.family);$('portalGreeting').textContent=b.family.name||'أهلاً وسهلاً بك';
   $('challengeForm').classList.add('hidden');unlockPortal();await ensureWhatsappContact();
   familyNotificationSnapshot=new Map();notificationsInitialized=false;familyRequests=[];portalNotices.length=0;renderNotifications();
   finishSessionCheck();

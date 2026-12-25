@@ -6,11 +6,11 @@
  * - /dist and /fonts files carry a content hash (?v=...): served from the cache at once, they never
  *   go stale, because a change produces a new address. tools/build.mjs fills SHELL and the versions.
  */
-const VERSION='build-d12a85736f';
+const VERSION='build-25aa7eec6e';
 const PREFIX='abu-oreiban-residents-';
 const CACHE=PREFIX+VERSION;
 const SHELL=["/","/manifest.webmanifest","/dist/portal.css","/dist/offline-vault.min.js","/dist/app.min.js","/dist/motion.min.js","/dist/interactive.min.js","/dist/portal-plus.min.js","/dist/theme.min.js","/fonts/ibm-plex-sans-arabic-arabic-400.woff2","/fonts/ibm-plex-sans-arabic-arabic-500.woff2","/fonts/ibm-plex-sans-arabic-arabic-700.woff2"];
-const ASSET_VERSIONS={"/dist/portal.css":"4773c2823c","/dist/pages.css":"26bfefd50e","/dist/offline-vault.min.js":"64ee9c3280","/dist/app.min.js":"4e45f3006d","/dist/motion.min.js":"1f0a6cfaa9","/dist/interactive.min.js":"0dca36566a","/dist/portal-plus.min.js":"6f2063e420","/dist/theme.min.js":"6e2288174c"};
+const ASSET_VERSIONS={"/dist/portal.css":"7be4084619","/dist/pages.css":"26bfefd50e","/dist/offline-vault.min.js":"64ee9c3280","/dist/app.min.js":"c0e4c4bcd4","/dist/motion.min.js":"1f0a6cfaa9","/dist/interactive.min.js":"91b2cab41a","/dist/portal-plus.min.js":"6f2063e420","/dist/theme.min.js":"6e2288174c"};
 const NAV_TIMEOUT_MS=4000;
 const scope=self.registration.scope;
 const shellURL=new URL('./',scope).href;

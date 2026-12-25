@@ -195,10 +195,10 @@ test('a fast tap on Next is not undone by the delayed step change', async () => 
 
 test('home buttons for reading tools and sign-out do their job', async () => {
   const { context, page, state } = await open();
-  await page.click('#portalWelcome [data-proxy="toggleAccess"]');
+  await page.click('#tab-home .home-foot [data-proxy="toggleAccess"]');
   assert.ok(await page.isVisible('#accessPanel'));
   await page.click('#closeAccess');
-  await page.click('#portalWelcome [data-proxy="logoutBtn"]');
+  await page.click('#tab-home .home-foot [data-proxy="logoutBtn"]');
   await page.waitForSelector('#portalGate:not(.hidden)');
   assert.equal(await page.evaluate(k => localStorage.getItem(k), KEY), null);
   assert.deepEqual(state.errors, []);
@@ -389,5 +389,44 @@ test('aid icons follow the written type, including types not used yet', async ()
   assert.deepEqual(got, want);
   assert.equal(await page.evaluate(() => aidKindOf({ type: 'اسم غير معروف', unit: 'خيمة' })[2]), 'tent', 'the unit helps when the name is unknown');
   assert.deepEqual(await page.evaluate(() => AID_RULES.filter(r => !AID_ART[r[0]] || !AID_KINDS.some(k => k[0] === r[1])).map(r => r[0])), []);
+  await context.close();
+});
+
+test('home: the bar, tappable counters, long announcements folded, and the ring', async () => {
+  const { context, page, state } = await open({ viewport: { width: 360, height: 659 } });
+  await context.route(/\/announcements/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ id: 1, title: 'طويل', body: 'سطر طويل من نص الإعلان.\n'.repeat(12), priority: 'عاجل', publishedAt: now }, { id: 2, title: 'قصير', body: 'نص قصير', publishedAt: now }] }) }));
+  await context.route(/fund\/resident\/status/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, month: new URL(r.request().url()).searchParams.get('month'), status: 'partial', requiredAgorot: 300, paidAgorot: 100, remainingAgorot: 200 }) }));
+  await page.reload();
+  await page.waitForSelector('#residentFund.fund-partial');
+  assert.equal(await page.textContent('#fundPercent'), '33%');
+  assert.deepEqual(await page.$$eval('.nav button', b => b.map(x => x.dataset.tab)), ['home', 'aid', 'request', 'notifications', 'data']);
+  assert.ok(['day', 'dusk', 'night'].includes(await page.getAttribute('#portalHeader', 'data-sky')));
+  await page.waitForSelector('[data-more]');
+  assert.equal(await page.locator('[data-more]').count(), 1, 'only the long one folds');
+  const height = () => page.evaluate(() => document.querySelector('.announcement-item p').offsetHeight);
+  const folded = await height();
+  await page.click('[data-more]');
+  assert.ok(await height() > folded * 2);
+  await page.click('.home-stat:has(#homeFamilyCount)');
+  assert.ok(await page.isVisible('#tab-data'));
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});
+
+test('a family can choose the icon of an aid name, and go back to the automatic one', async () => {
+  const { context, page, state } = await open();
+  await context.route(/support\/distributions/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ type: 'كرسي متحرك', date: '2026-12-10', quantity: 1, unit: 'قطعة', reference: 'R-1' }, { type: 'شادر', date: '2026-12-02', quantity: 1, unit: 'قطعة', reference: 'R-2' }], updatedAt: new Date().toISOString() }) }));
+  const arts = () => page.$$eval('.aid-entry [data-art]', l => l.map(x => x.dataset.art));
+  await page.reload(); await page.click('.nav [data-tab="aid"]'); await page.waitForSelector('.aid-entry');
+  assert.deepEqual(await arts(), ['gift', 'tarp']);
+  await page.click('.aid-entry >> nth=0'); await page.click('#aidIconEdit'); await page.click('[data-art-pick="pills"]');
+  assert.equal(await page.getAttribute('#aidIconEdit [data-art]', 'data-art'), 'pills');
+  await page.click('#aidSheetClose');
+  assert.deepEqual(await arts(), ['pills', 'tarp']);
+  await page.reload(); await page.click('.nav [data-tab="aid"]'); await page.waitForSelector('.aid-entry');
+  assert.deepEqual(await arts(), ['pills', 'tarp'], 'remembered on this device');
+  await page.click('.aid-entry >> nth=0'); await page.click('#aidIconEdit'); await page.click('[data-art-pick=""]'); await page.click('#aidSheetClose');
+  assert.deepEqual(await arts(), ['gift', 'tarp']);
+  assert.deepEqual(state.errors, []);
   await context.close();
 });

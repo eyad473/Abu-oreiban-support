@@ -213,9 +213,8 @@
   if(!loaded){t.textContent='افتح السجل لعرض آخر مساعدة مستلمة.';return}
   if(!recs.length){t.textContent='لا توجد عمليات استلام مسجلة لأسرتك حتى الآن.';return}
   var latest=recs.slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})[0];
-  var date=typeof aidDateLabel==='function'?aidDateLabel(latest.date):latest.date;
-  var qty=aidQty(latest);qty=qty&&' — '+qty;
-  t.textContent=(latest.type||'مساعدة')+qty+' · '+date;
+  var kind=aidKindOf(latest);byId('homeLatestAid').dataset.kind=kind[0];byId('homeLatestAidIcon').innerHTML=aidArt(kind[2]);
+  t.textContent=(latest.type||'مساعدة')+' · '+aidWhen(latest.date);
  }
  chain('aidRender',updateAidSummary);
  chain('unlockPortal',function(){
