@@ -711,9 +711,25 @@ function showVerificationSuccess(name){
 const LOGIN_SUPPORT_WHATSAPP='972567392571';
 const LOGIN_STAGES={id:'إدخال رقم الهوية',verify:'الإجابة عن أسئلة التحقق',load:'تحميل بيانات الأسرة بعد نجاح التحقق'};
 let loginWrong={id:'',count:0};
-function gateStep(n){$('gateStep').textContent=`الخطوة ${n} من 2`;$('portalGate').dataset.step=n;$('gateTitle').textContent=n===1?'أهلًا بك في بوابة الأهالي':'أسئلة التحقق'}
+function gateStep(n){$('gateStep').textContent=`الخطوة ${n} من 2`;$('portalGate').dataset.step=n;$('gateTitle').textContent=n===1?'أهلًا بك في بوابة الأهالي':'أسئلة التحقق';$('gateLead').textContent=n===1?'أدخل رقم الهوية، ثم أجب عن أسئلة قصيرة عن أسرتك.':'أجب كما هو مسجل في بيانات أسرتك، حتى نتأكد من هويتك.';paintGate()}
+/* مشهد الدخول: نجمة تضيء مع كل رقم من الهوية (9 أرقام)، وتضيء الخيمة مع كل إجابة. */
+const latinDigits=v=>v.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+function paintGate(){
+ const gate=$('portalGate'),two=gate.dataset.step==='2',n=Math.min(9,$('familyId').value.replace(/\D/g,'').length),answers=[...document.querySelectorAll('[data-answer-key]')];
+ [...$('gateStars').children].forEach((s,i)=>s.classList.toggle('on',two||i<n));
+ $('idCount').textContent=n===9?'✓':n?n+'/9':'';gate.classList.toggle('id-ready',two||n===9);
+ answers.forEach(a=>a.closest('.field').classList.toggle('filled',!!a.value.trim()));
+ gate.style.setProperty('--lit',two?.3+.7*answers.filter(a=>a.value.trim()).length/(answers.length||1):n/9*.15);
+}
+$('portalGate').addEventListener('input',e=>{
+ const el=e.target;if(!el.matches('#familyId,[data-answer-key]'))return;
+ const clean=el.id==='familyId'?latinDigits(el.value).replace(/\s+/g,''):latinDigits(el.value);
+ if(clean!==el.value){const at=el.selectionStart-(el.value.length-clean.length);el.value=clean;try{el.setSelectionRange(at,at)}catch(_){}}
+ if($('lookupMsg').classList.contains('err')&&el.closest('.is-invalid')){el.closest('.is-invalid').classList.remove('is-invalid')}
+ paintGate();
+});
 function backToIdStep(){activeChallengeId='';$('challengeForm').classList.add('hidden');$('challengeQuestions').innerHTML='';$('lookupForm').classList.remove('hidden');gateStep(1)}
-function hideLoginHelp(){$('loginHelp').hidden=true}
+function hideLoginHelp(){$('loginHelp').hidden=true;document.querySelectorAll('.gate-card .is-invalid').forEach(f=>f.classList.remove('is-invalid'))}
 function loginFailed(err,stage){
  const id=$('familyId').value.trim();
  // خطأ بلا رمز حالة = الطلب لم يصل إلى الخادم (انقطاع الشبكة)، ونص المتصفح يكون بالإنجليزية
@@ -727,6 +743,8 @@ function loginFailed(err,stage){
  lines.push('▪️ الوقت: '+new Intl.DateTimeFormat('ar-EG-u-nu-latn',{timeZone:'Asia/Gaza',dateStyle:'medium',timeStyle:'short'}).format(new Date()));
  const message=lines.join('\n');
  msg('lookupMsg',text);
+ const card=document.querySelector('.gate-card');card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake');
+ if(err.status===403||err.status===404)(stage==='id'?[$('familyId')]:[...document.querySelectorAll('[data-answer-key]')]).forEach(el=>el.closest('.field').classList.add('is-invalid'));
  $('loginHelpLink').href='https://wa.me/'+LOGIN_SUPPORT_WHATSAPP+'?text='+encodeURIComponent(message);
  $('loginHelp').hidden=false;
 }

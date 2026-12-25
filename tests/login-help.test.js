@@ -115,3 +115,22 @@ test('expired questions return to the ID step with the reason and support card',
   assert.ok(await page.isVisible('#loginHelp'));
   await context.close();
 });
+
+test('login scene: a star per digit, Arabic digits accepted, the tent lights with each answer', async () => {
+  const { page, context } = await open({ '/support/challenge': [200, QUESTIONS] });
+  const state = () => page.evaluate(() => ({ stars: document.querySelectorAll('#gateStars .on').length, lit: Number(document.getElementById('portalGate').style.getPropertyValue('--lit')), id: document.getElementById('familyId').value }));
+  await page.locator('#familyId').pressSequentially('٩٠٠٠');
+  assert.deepEqual([(await state()).id, (await state()).stars], ['9000', 4]);
+  await page.locator('#familyId').pressSequentially('٠٠٠٠١');
+  assert.deepEqual([(await state()).id, (await state()).stars], ['900000001', 9]);
+  await page.click('#lookupBtn');
+  await page.waitForSelector('#q1');
+  const before = (await state()).lit;
+  await page.fill('#q1', '٢٠١٠');
+  assert.equal(await page.inputValue('#q1'), '2010');
+  await page.fill('#q2', '5');
+  assert.ok(before < 1 && (await state()).lit === 1);
+  await page.click('#restartBtn');
+  assert.ok((await state()).lit < before);
+  await context.close();
+});
