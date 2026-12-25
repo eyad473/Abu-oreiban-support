@@ -204,3 +204,51 @@ test('home buttons for reading tools and sign-out do their job', async () => {
   assert.deepEqual(state.errors, []);
   await context.close();
 });
+
+test('member cards: own health answers only, no housing fields, nothing for «لا»', async () => {
+  const { context, page } = await open();
+  const shown = await page.evaluate(() => {
+    const housing = { 'المحافظة الأصلية': 'غزة', 'حالة المسكن الأصلي': 'مدمر', 'نوع السكن الحالي': 'خيمة' };
+    const no = { 'مرض مزمن؟': 'لا', 'مرض مزمن?': 'لا', 'إصابة؟': 'لا', 'إعاقة؟': 'لا', 'حامل؟': 'لا', 'مرضعة؟': 'لا' };
+    const m = (name, rel, extra) => ({ 'اسم الفرد': name, 'صلة القرابة': rel, 'رقم هوية الفرد': '1', 'الجنس': 'ذكر', ...housing, ...no, ...extra });
+    const head = m('الأب', 'رب الأسرة', {});
+    renderFamily({ name: 'الأب', count: 4, fields: head, members: [head,
+      m('الأم', 'زوجة', { 'حامل؟': 'نعم', 'مرضعة؟': 'نعم' }),
+      m('الابن', 'ابن', { 'إصابة؟': 'نعم', 'سبب الإصابة': 'قصف', 'تفاصيل الإصابة': 'كسر', 'إعاقة؟': 'نعم', 'نوع الإعاقة': 'حركية' }),
+      m('البنت', 'ابنة', { 'مرض مزمن؟': 'لا', 'نوع المرض': 'سكري' })] });
+    return { cards: [...document.querySelectorAll('.member-card')].map(c => ({ text: c.textContent, tags: [...c.querySelectorAll('.health-tag')].map(t => t.textContent.replace(/\s+/g, ' ').trim()) })),
+      housing: document.querySelector('.housing-details').textContent, family: document.querySelector('#familyResult > .panel:last-child').textContent };
+  });
+  assert.deepEqual(shown.cards.map(c => c.tags), [[], ['حامل', 'مرضعة'], ['إعاقةالنوع: حركية', 'إصابةالسبب: قصف التفاصيل: كسر'.replace(' التفاصيل', 'التفاصيل')], []]);
+  for (const c of shown.cards) assert.doesNotMatch(c.text, /المحافظة|السكن|المسكن|سكري/);
+  for (const v of ['غزة', 'مدمر', 'خيمة']) assert.ok(shown.housing.includes(v), v);
+  assert.doesNotMatch(shown.family, /صلة القرابة|الجنس/);
+  await context.close();
+});
+
+test('monthly contribution is green when paid and red when it is not', async () => {
+  const { context, page } = await open();
+  const look = async status => {
+    await context.unroute(/fund\/resident\/status/).catch(() => {});
+    await context.route(/fund\/resident\/status/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, month: new URL(r.request().url()).searchParams.get('month'), status, requiredAgorot: 1000, paidAgorot: 0, remainingAgorot: 1000 }) }));
+    await page.evaluate(() => loadResidentFund());
+    await page.waitForSelector('#residentFund.fund-' + status);
+    return page.evaluate(() => { const c = getComputedStyle(document.getElementById('residentFundStatus')).backgroundColor.match(/\d+/g).map(Number); return c[0] > c[1] ? 'red' : 'green'; });
+  };
+  assert.equal(await look('paid'), 'green');
+  assert.equal(await look('unpaid'), 'red');
+  await context.close();
+});
+
+test('welcome scene shows one star per member and a tap enters at once', async () => {
+  const { context, page, state } = await open();
+  await page.evaluate(() => { verifiedFamily = { count: 5, members: [] }; window.__entered = 0; showVerificationSuccess('أسرة').then(() => { window.__entered = 1; }); });
+  assert.equal(await page.locator('#sceneStars .star').count(), 5);
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.__entered), 0);
+  await page.click('#verifyOverlay', { position: { x: 20, y: 20 } });
+  assert.equal(await page.evaluate(() => window.__entered), 1);
+  await page.waitForSelector('#verifyOverlay', { state: 'hidden' });
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});

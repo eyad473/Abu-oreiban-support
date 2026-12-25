@@ -180,7 +180,6 @@ test('health conditions from Moood records are shown in «بياناتي»', asy
   assert.equal(tags.length, 2, JSON.stringify(tags));
   assert.ok(tags.some(t => t.includes('مرض مزمن') && t.includes('ربو')));
   assert.ok(tags.some(t => t.includes('إصابة') && t.includes('كسر في اليد')));
-  await page.locator('.health-section').screenshot({ path: require('node:os').tmpdir() + '/health-section.png' });
   await context.close();
 });
 
@@ -232,6 +231,7 @@ test('switching tabs never widens or shifts the page sideways', async () => {
 
 test('one page transition per tab switch: no repeated flashes and no visible scrolling', async () => {
   const { context, page } = await open();
+  await page.setViewportSize({ width: 390, height: 600 }); // short screen, so the page is certain to scroll
   await page.click('.nav [data-tab="aid"]');
   await page.waitForTimeout(600);
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));

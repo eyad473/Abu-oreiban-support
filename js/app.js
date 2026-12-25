@@ -108,7 +108,7 @@ async function loadResidentFund({silent=false}={}){
   if(data.status==='paid'){badge.textContent='تم السداد';message.textContent='شكراً لأسرتكم الكريمة على مساهمتها في دعم صندوق مخيم أبو عريبان.'}
   else if(data.status==='partial'){badge.textContent='سداد جزئي';message.textContent='تم تسجيل مساهمة جزئية لأسرتكم. يظهر المبلغ المتبقي أعلاه.'}
   else if(state==='unknown'){badge.textContent='بحاجة لمراجعة';message.textContent='يرجى مراجعة الإدارة لتأكيد مكان إقامة الأسرة وتحديد المساهمة.'}
-  else{badge.textContent='لم يسجل سداد';message.textContent='لم تُسجل مساهمة لهذا الشهر حتى الآن. إذا قمتم بالدفع، يرجى انتظار تأكيد الإدارة.'}
+  else{badge.textContent='لم يتم السداد';message.textContent='لم تُسجل مساهمة لهذا الشهر حتى الآن. إذا قمتم بالدفع، يرجى انتظار تأكيد الإدارة.'}
   return data;
  }catch(e){if(request!==residentFundRequest||token!==supportSessionToken)return null;card.classList.remove('fund-paid','fund-unpaid','fund-partial');badge.className='resident-fund-pill';badge.textContent='تعذر التحقق';message.textContent='تعذر جلب حالة المساهمة حالياً. يرجى المحاولة لاحقاً.';$('residentFundRequired').textContent='—';$('residentFundPaid').textContent='—';$('residentFundRemaining').textContent='—'}
  finally{
@@ -507,42 +507,44 @@ window.addEventListener('online',()=>{
 document.addEventListener('click',e=>{const b=e.target.closest('.btn');if(b&&!b.disabled&&!b.classList.contains('is-loading')){b.classList.add('tap-feedback');setTimeout(()=>b.classList.remove('tap-feedback'),180)}});
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',async()=>{tab(b.dataset.tab);if(b.dataset.tab==='notifications'){await refreshFamilyNotifications()}}));
 const hiddenFamilyFields=/(اسم رب الأسرة|رقم الجوال|الجوال|الهاتف|داخل.?خارج|داخل المخيم|خارج المخيم|حالة الإقامة|مكان الإقامة|عنوان|العنوان|اكتمال بيانات الأسرة|حالة اكتمال|اكتمال البيانات)/i;
-const hiddenMemberFields=/(رقم\s*جوال\s*بديل|جوال\s*بديل|هاتف\s*بديل|رقم\s*الجوال|الجوال|الهاتف|رقم\s*هاتف|المحافظة\s*الأصلية|حالة\s*السكن\s*الأصلية|حالة\s*السكن\s*الأصلي|حالة\s*المسكن\s*الأصلي|نوع\s*السكن\s*الحالي|رقم\s*هوية\s*الأسرة|اسم\s*رب\s*الأسرة|داخل\s*المخيم|خارج\s*المخيم|داخل.?خارج|العنوان|عنوان|اكتمال\s*بيانات\s*الأسرة|حالة\s*اكتمال|اكتمال\s*البيانات)/i;
+// تُقارن بعد توحيد الهمزات في cleanFieldKey، لذلك تُكتب هنا بلا همزات.
+const hiddenMemberFields=/(رقم\s*جوال\s*بديل|جوال\s*بديل|هاتف\s*بديل|رقم\s*الجوال|الجوال|الهاتف|رقم\s*هاتف|المحافظة\s*الاصلية|حالة\s*السكن\s*الاصلية|حالة\s*السكن\s*الاصلي|حالة\s*المسكن\s*الاصلي|نوع\s*السكن\s*الحالي|رقم\s*هوية\s*الاسرة|اسم\s*رب\s*الاسرة|داخل\s*المخيم|خارج\s*المخيم|داخل.?خارج|العنوان|عنوان|اكتمال\s*بيانات\s*الاسرة|حالة\s*اكتمال|اكتمال\s*البيانات)/i;
+const housingFields=/المحافظة الاصلية|السكن|المسكن/;
+const personalFields=/(اسم الفرد|صلة القرابة|الجنس|الحالة الاجتماعية|تاريخ الميلاد|سنة الميلاد|العمر|رقم هوية الفرد|رقم الهوية|يتيم|منفصل|ملاحظات الفرد)/;
 const healthGroups=[
- {id:'chronic',label:'مرض مزمن',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg>',tone:'chronic',flag:/(مرض\s*مزمن|أمراض?\s*مزمنة|يعاني\s*من\s*مرض|مصاب\s*بمرض|هل\s*يوجد\s*مرض)/i,detail:/(تفاصيل|سبب|نوع\s*المرض|اسم\s*المرض|شرح|ما\s*هو\s*المرض|المرض\s*المزمن)/i},
- {id:'disability',label:'إعاقة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="4.8" r="1.6"/><path d="M5.5 8.5 12 10l6.5-1.5"/><path d="M12 10v4.5l-3 5.5M12 14.5l3 5.5"/></svg>',tone:'disability',flag:/(إعاقة|ذوي.*إعاقة|معاق|هل\s*يوجد.*إعاقة)/i,detail:/(تفاصيل|سبب|نوع|درجة|شرح|طبيعة|وصف)/i},
- {id:'pregnancy',label:'حامل',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M10.6 7.8h.1M13.4 7.8h.1"/><path d="M10.8 10a1.6 1.6 0 0 0 2.4 0"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0"/></svg>',tone:'pregnancy',flag:/(حامل|الحمل|هل\s*هي\s*حامل|هل\s*يوجد.*حمل)/i,detail:/(تفاصيل|شهر\s*الحمل|أشهر\s*الحمل|مدة\s*الحمل|شرح)/i},
- {id:'breastfeeding',label:'مرضعة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19.5S4 15 4 9.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 8 1.8C20 15 12 19.5 12 19.5z"/></svg>',tone:'breastfeeding',flag:/(مرضعة|رضاعة\s*طبيعية|ترضع|الإرضاع|هل\s*هي\s*مرضعة)/i,detail:/(تفاصيل|عمر\s*الرضيع|مدة\s*الرضاعة|شرح)/i},
- {id:'injury',label:'إصابة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.8" y="8.3" width="18.4" height="7.4" rx="3.7" transform="rotate(-45 12 12)"/><path d="M10.6 10.6h.1M13.4 10.6h.1M10.6 13.4h.1M13.4 13.4h.1"/></svg>',tone:'injury',flag:/(إصابة|مصاب|إصابات|جريح|جرح|هل\s*يوجد.*إصابة)/i,detail:/(تفاصيل|سبب|نوع|مكان|شرح|طبيعة|وصف)/i}
+ {id:'chronic',label:'مرض مزمن',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/></svg>',tone:'chronic'},
+ {id:'disability',label:'إعاقة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="4.8" r="1.6"/><path d="M5.5 8.5 12 10l6.5-1.5"/><path d="M12 10v4.5l-3 5.5M12 14.5l3 5.5"/></svg>',tone:'disability'},
+ {id:'pregnancy',label:'حامل',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M10.6 7.8h.1M13.4 7.8h.1"/><path d="M10.8 10a1.6 1.6 0 0 0 2.4 0"/><path d="M6.5 20a5.5 5.5 0 0 1 11 0"/></svg>',tone:'pregnancy'},
+ {id:'breastfeeding',label:'مرضعة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19.5S4 15 4 9.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 8 1.8C20 15 12 19.5 12 19.5z"/></svg>',tone:'breastfeeding'},
+ {id:'injury',label:'إصابة',icon:'<svg class="pi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.8" y="8.3" width="18.4" height="7.4" rx="3.7" transform="rotate(-45 12 12)"/><path d="M10.6 10.6h.1M13.4 10.6h.1M10.6 13.4h.1M13.4 13.4h.1"/></svg>',tone:'injury'}
 ];
-// Field names are compared after hamza normalisation (إصابة→اصابة), so the patterns must be normalised the same way.
-healthGroups.forEach(g=>{for(const k of ['flag','detail'])g[k]=new RegExp(g[k].source.replace(/[إأآٱ]/g,'ا').replace(/ى/g,'ي'),g[k].flags)});
 function normalizeHealthText(v){return String(v??'').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/ـ/g,'').replace(/[أإآٱ]/g,'ا').replace(/[ى]/g,'ي').replace(/[؟?]/g,'').replace(/[ًٌٍَُِّْ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();}
 function cleanFieldKey(v){return normalizeHealthText(v);}
 function isYes(v){if(v===true||v===1)return true;const x=normalizeHealthText(v);return /^(نعم|اجل|يوجد|موجود|مصاب|يعاني|حامل|مرضعة|yes|y|1|true)($|\s|[-،,:：.])/i.test(x);}
 function isNo(v){if(v===false||v===0)return true;const x=normalizeHealthText(v);return /^(لا|كلا|لا يوجد|لايوجد|غير موجود|غير مصاب|غير معاق|لا يعاني|ليس لديه|ليس لها|no|n|0|false|لا ينطبق)($|\s|[-،,:：.])/i.test(x);}
-function healthFlagGroup(key){const k=cleanFieldKey(key);return healthGroups.find(g=>g.flag.test(k)&&!g.detail.test(k));}
-function healthDetailGroup(key){const k=cleanFieldKey(key);return healthGroups.find(g=>g.detail.test(k)&&((g.id==='chronic'&&/مرض/.test(k))||(g.id==='disability'&&/اعاق|عجز|نوع|درجة|طبيعة/.test(k))||(g.id==='pregnancy'&&/حمل|شهر/.test(k))||(g.id==='breastfeeding'&&/رضاع|رضيع/.test(k))||(g.id==='injury'&&/اصاب|جرح|سبب|مكان/.test(k))));}
-function isHealthField(key){return !!healthFlagGroup(key)||!!healthDetailGroup(key)||healthGroups.some(g=>g.flag.test(cleanFieldKey(key))||g.detail.test(cleanFieldKey(key)));}
+/* كل حقل صحي يُنسب إلى حالة واحدة من اسمه، ثم يُحدَّد: سؤال نعم/لا، أم تفصيل (نوع، سبب، …). */
+const healthSubjects=[['chronic',/مرض(?!ع)|امراض|مزمن/],['disability',/اعاق|معاق|عجز/],['pregnancy',/حامل|(^|\s|ال)حمل/],['breastfeeding',/مرضع|رضاع|رضيع|ترضع/],['injury',/اصاب|مصاب|جريح|(^|\s|ال)جرح/]];
+const healthDetailWords=/تفاصيل|سبب|نوع|اسم|درجة|نسبة|طبيعة|وصف|شرح|مكان|شهر|اشهر|مدة|عمر|تاريخ|ما هو|ملاحظ/;
+function healthGroupId(key){const k=cleanFieldKey(key);return healthSubjects.find(([,re])=>re.test(k))?.[0]||''}
+function isHealthField(key){return !!healthGroupId(key)}
 function healthItemsFor(person){
- const entries=Object.entries(person||{}).filter(([k,v])=>String(v??'').trim()!=='');
- const items=[];
- for(const group of healthGroups){
-  const flag=entries.find(([key])=>healthFlagGroup(key)?.id===group.id);
-  if(!flag||!isYes(flag[1]))continue;
-  const details=entries.filter(([key,value])=>healthDetailGroup(key)?.id===group.id&&!isNo(value)&&String(value??'').trim()!==''&&!isYes(value)).map(([,value])=>String(value).trim());
-  items.push({group,details:[...new Set(details)]});
- }
- return items;
+ const entries=Object.entries(person||{}).filter(([,v])=>String(v??'').trim()!=='');
+ return healthGroups.flatMap(group=>{
+  const own=entries.filter(([k])=>healthGroupId(k)===group.id),isDetail=([k])=>healthDetailWords.test(cleanFieldKey(k));
+  /* السجل يحمل أحيانًا السؤال نفسه مرتين (؟ و ?)؛ الصيغة العربية هي المعتمدة في Moood. */
+  const flags=own.filter(x=>!isDetail(x)),flag=flags.find(([k])=>k.includes('؟'))||flags[0];
+  if(!flag||!isYes(flag[1]))return [];
+  const seen=new Set(),details=own.filter(isDetail).filter(([,v])=>!isNo(v)&&!isYes(v)).map(([k,v])=>[/سبب/.test(k)?'السبب':/نوع|اسم/.test(k)?'النوع':'التفاصيل',String(v).trim()]).filter(([,v])=>!seen.has(v)&&seen.add(v));
+  return [{group,details}];
+ });
 }
-function healthMarkup(person,name,relation){
- const items=healthItemsFor(person);
+function healthMarkup(items){
  if(!items.length)return '';
- return `<article class="health-person"><div class="health-person-head"><div><b>${esc(name)}</b><small>${esc(relation||'أحد أفراد الأسرة')}</small></div><span class="health-person-count">${items.length} ${items.length===1?'حالة':'حالات'}</span></div><div class="health-tags">${items.map(({group,details})=>`<div class="health-tag health-${group.tone}"><div class="health-tag-title"><span class="health-symbol">${group.icon}</span><b>${group.label}</b><span class="health-yes">نعم</span></div>${details.length?`<div class="health-detail"><small>التفاصيل المسجلة</small><strong>${details.map(esc).join('، ')}</strong></div>`:'<div class="health-detail"><small>لا توجد تفاصيل إضافية مسجلة</small></div>'}</div>`).join('')}</div></article>`;
+ return `<div class="health-tags">${items.map(({group,details})=>`<div class="health-tag health-${group.tone}"><span class="health-symbol">${group.icon}</span><div><b>${group.label}</b>${details.map(([k,v])=>`<span class="health-detail"><small>${k}:</small> ${esc(v)}</span>`).join('')}</div></div>`).join('')}</div>`;
 }
 function memberFieldVisible(key,value,entries){
  const k=cleanFieldKey(key),v=String(value??'').trim();
- if(hiddenMemberFields.test(k)||!v||isNo(v)||isHealthField(k))return false;
+ if(hiddenMemberFields.test(k)||housingFields.test(k)||!v||isNo(v)||isHealthField(k))return false;
  return true;
 }
 function showFields(obj,mode='family'){
@@ -576,7 +578,7 @@ function buildCorrectionChoices(f){
  (f.members||[]).forEach((member,index)=>{
   const person=firstValue(member,['اسم الفرد','الاسم','اسم رب الأسرة'])||'فرد '+(index+1);
   Object.entries(member||{}).forEach(([key,value])=>{
-   if(/^(?:اسم الفرد|الاسم|اسم رب الأسرة)$/.test(key))return;
+   if(/^(?:اسم الفرد|الاسم|اسم رب الأسرة)$/.test(key)||housingFields.test(cleanFieldKey(key)))return;
    add(person,key,value);
   });
  });
@@ -619,19 +621,12 @@ function renderFamily(f){
  const fields=f.fields||{};
  const orderedFamily=[['المحافظة الأصلية',firstValue(fields,['المحافظة الأصلية'])],['حالة السكن الأصلي',firstValue(fields,['حالة السكن الأصلي','حالة المسكن الأصلي','حالة السكن الأصلية'])],['نوع السكن الحالي',firstValue(fields,['نوع السكن الحالي'])]];
  const housingDetails=orderedFamily.filter(x=>x[1]).map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
- const familyExtra=Object.entries(fields).filter(([k,v])=>String(v??'').trim()!==''&&!hiddenFamilyFields.test(k)&&!isHealthField(k)&&!/(المحافظة الأصلية|حالة السكن الأصلية|حالة المسكن الأصلي|حالة السكن الأصلي|نوع السكن الحالي)/.test(k));
+ const familyExtra=Object.entries(fields).filter(([k,v])=>String(v??'').trim()!==''&&!hiddenFamilyFields.test(k)&&!personalFields.test(k)&&!isHealthField(k)&&!/(المحافظة الأصلية|حالة السكن الأصلية|حالة المسكن الأصلي|حالة السكن الأصلي|نوع السكن الحالي)/.test(k));
  const familyDetails=familyExtra.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
  const familyId=firstValue(fields,['رقم هوية الأسرة'])||String(f.familyId||$('familyId').value.trim());
  const phone=firstValue(fields,['رقم الجوال'])||firstValue(f.members?.[0],['رقم الجوال']);
  $('portalGreeting').textContent='أهلاً بك، '+familyName;$('homeFamilyCount').textContent=String(Number(f.count||f.members?.length||0));
  cardPrivateFields={id:String(familyId||''),phone:String(phone||'')};$('digitalFamilyName').textContent=familyName;$('digitalFamilyId').textContent=String(familyId||'—');$('digitalFamilyCount').textContent=membersLabel(f.count||f.members?.length);$('digitalFamilyPhone').textContent=String(phone||'—');
- const memberList=[...(f.members||[])];
- const headMember=memberList.find(m=>/رب.?الأسرة/.test(firstValue(m,['صلة القرابة'])));
- const headData=headMember?{...fields,...headMember}:fields;
- const headHealth=healthMarkup(headData,familyName,'رب الأسرة');
- const spouseAndMembers=memberList.filter(m=>m!==headMember).map(m=>healthMarkup(m,firstValue(m,['اسم الفرد','الاسم','اسم الزوجة'])||'فرد الأسرة',firstValue(m,['صلة القرابة']))).join('');
- const healthContent=headHealth+spouseAndMembers;
- const healthSection=`<section class="panel health-section"><div class="health-section-head"><span class="page-ico" aria-hidden="true"><svg class="pi" focusable="false"><use href="#i-cross"/></svg></span><div><h2>الحالة الصحية للأسرة</h2><p class="sub">الحالات المثبتة في السجل الرسمي.</p></div></div>${healthContent||'<p class="sub health-empty">لا توجد حالات صحية مسجلة لأسرتك.</p>'}</section>`;
  $('familyResult').className='result show';
  const chevron='<svg class="pi" aria-hidden="true" focusable="false"><use href="#i-down"/></svg>';
  const members=`<section class="panel members"><div class="panel-head"><h2>أفراد الأسرة</h2><span class="pill">${esc(membersLabel(f.count||f.members?.length))}</span></div>${[...(f.members||[])].sort((a,b)=>{const rank=x=>{const r=supportRelationRank(firstValue(x,['صلة القرابة']));return r};return rank(a)-rank(b)}).map((m,i)=>{
@@ -645,9 +640,10 @@ function renderFamily(f){
   const entries=Object.entries(m||{}).filter(([k,v])=>String(v??'').trim()!==''&&!/(اسم الفرد|الاسم|اسم رب الأسرة|صلة القرابة|رقم هوية الفرد|رقم الهوية|رقم هوية الأسرة|تاريخ الميلاد|سنة الميلاد|العمر|العمر التقريبي)/.test(k));
   const other=entries.filter(([k,v])=>memberFieldVisible(k,v,Object.entries(m||{}))).map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
   const initials=personName.trim().slice(0,1)||'؟';
-  return `<details class="member-card"${i===0?' open':''}><summary><span class="member-avatar" aria-hidden="true">${esc(initials)}</span><span class="member-title"><b>${esc(personName)}</b><small>${esc([rel,age].filter(Boolean).join('، '))}</small></span><span class="member-no" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${chevron}</summary><div class="kv">${fixedHtml||'<div class="member-empty">لا تتوفر بيانات الهوية أو الميلاد</div>'}${other}</div></details>`;
+  const health=healthItemsFor(m);
+  return `<details class="member-card"${i===0?' open':''}><summary><span class="member-avatar" aria-hidden="true">${esc(initials)}</span><span class="member-title"><b>${esc(personName)}</b><small>${esc([rel,age].filter(Boolean).join('، '))}</small></span>${health.length?`<span class="member-health">${health.map(({group})=>`<span class="health-dot health-${group.tone}" title="${group.label}">${group.icon}<span class="visually-hidden">${group.label}</span></span>`).join('')}</span>`:''}<span class="member-no" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${chevron}</summary><div class="kv">${fixedHtml||'<div class="member-empty">لا تتوفر بيانات الهوية أو الميلاد</div>'}${other}</div>${healthMarkup(health)}</details>`;
  }).join('')}</section>`;
- $('familyResult').innerHTML=`<div class="family-banner"><div><b>${esc(familyName)}</b><small>رب الأسرة</small></div><span class="pill">تم التحقق</span></div>${members}${healthSection}${familyWhatsappMarkup()}<section class="panel"><h2>معلومات السكن والأسرة</h2><div class="kv housing-details">${housingDetails||'<div class="member-empty">لا تتوفر معلومات السكن في السجل حالياً</div>'}</div>${familyDetails?`<h3>بيانات الأسرة الإضافية</h3><div class="kv">${familyDetails}</div>`:''}</section>`;
+ $('familyResult').innerHTML=`<div class="family-banner"><div><b>${esc(familyName)}</b><small>رب الأسرة</small></div><span class="pill">تم التحقق</span></div>${members}${familyWhatsappMarkup()}<section class="panel"><h2>معلومات السكن والأسرة</h2><div class="kv housing-details">${housingDetails||'<div class="member-empty">لا تتوفر معلومات السكن في السجل حالياً</div>'}</div>${familyDetails?`<h3>بيانات الأسرة الإضافية</h3><div class="kv">${familyDetails}</div>`:''}</section>`;
 }
 function maskCardValue(value){const digits=String(value??'').trim();if(!digits)return '—';if(digits.length<=4)return '••••';return '•'.repeat(Math.min(8,digits.length-4))+' '+digits.slice(-4)}
 let cardPrivateFields={id:'',phone:''};
@@ -693,7 +689,23 @@ $('familyResult').addEventListener('click',e=>{if(!e.target.closest('[data-edit-
 $('cancelWhatsappContact').addEventListener('click',()=>$('whatsappContactOverlay').classList.remove('open'));
 $('whatsappContactForm').addEventListener('submit',async e=>{e.preventDefault();const country=$('whatsappCountry').value;const local=$('whatsappLocal').value.trim();const number=normalizeWhatsapp(country,local);const digits=number.replace(/\D/g,'');if(digits.length<9||digits.length>15){msg('whatsappContactMsg','يرجى إدخال رقم صحيح مع رمز الدولة.');return;}const btn=$('saveWhatsappContact');btn.disabled=true;btn.classList.add('is-loading');hideMsg('whatsappContactMsg');try{const saved=await api('/support/contact',{whatsappNumber:number});verifiedFamily.whatsappNumber=saved.whatsappNumber||number;$('whatsappContactOverlay').classList.remove('open');renderFamily(verifiedFamily);toast('تم حفظ رقم الواتساب للأسرة','ok');}catch(err){msg('whatsappContactMsg',err.message||'تعذر حفظ الرقم. حاول مرة أخرى.');}finally{btn.disabled=false;btn.classList.remove('is-loading');}});
 
-function showVerificationSuccess(name){$('welcomeName').textContent=name||'أهلاً بك';$('portalGreeting').textContent=name?`أهلاً بك، ${name}`:'أهلاً وسهلاً بك';$('verifyOverlay').classList.add('show');return new Promise(resolve=>setTimeout(()=>{$('verifyOverlay').classList.remove('show');setTimeout(resolve,280)},1900));}
+/* مشهد الترحيب: الخيمة تُرسم ثم تضيء، ونجمة لكل فرد من الأسرة. لمس الشاشة يدخل مباشرة. */
+function drawFamilyStars(count){
+ const n=Math.max(1,Math.min(12,count||1)),pts=Array.from({length:n},(_,i)=>{const a=Math.PI*(n===1?.5:.9-.8*i/(n-1)),r=i%2?104:122;return [160+r*1.12*Math.cos(a),150-r*Math.sin(a)]});
+ $('sceneStars').innerHTML=`<polyline pathLength="1" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join()).join(' ')}"/>`+pts.map(([x,y],i)=>`<g style="--d:${(1.15+i*.9/n).toFixed(2)}s" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path class="star" d="M0-8 2-2 8 0 2 2 0 8-2 2-8 0-2-2z"/></g>`).join('');
+}
+function showVerificationSuccess(name){
+ const overlay=$('verifyOverlay'),count=Number(verifiedFamily?.count||verifiedFamily?.members?.length||0);
+ $('welcomeName').textContent=name||'أهلاً بك';$('portalGreeting').textContent=name?`أهلاً بك، ${name}`:'أهلاً وسهلاً بك';
+ $('welcomeCount').textContent=count>1?'نجمة لكل فرد من أسرتك: '+membersLabel(count):'جارٍ فتح بوابة أسرتك…';
+ drawFamilyStars(count);overlay.classList.remove('leaving');overlay.classList.add('show');$('verifyEnter').focus({preventScroll:true});
+ return new Promise(resolve=>{
+  let done=false;
+  const enter=()=>{if(done)return;done=true;clearTimeout(timer);overlay.removeEventListener('click',enter);resolve();
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{overlay.classList.add('leaving');setTimeout(()=>overlay.classList.remove('show','leaving'),620)}))};
+  const timer=setTimeout(enter,3600);overlay.addEventListener('click',enter);
+ });
+}
 /* مساعدة الدخول: عند أي خطأ تظهر بطاقة الدعم الفني برسالة واتساب جاهزة فيها تفاصيل المشكلة.
    إجابات أسئلة التحقق لا تُضاف إلى الرسالة أبداً. */
 const LOGIN_SUPPORT_WHATSAPP='972567392571';
@@ -782,7 +794,7 @@ $('toggleAccess').addEventListener('click',()=>$('accessPanel').showModal());
 $('closeAccess').addEventListener('click',()=>$('accessPanel').close());
 $('accessPanel').addEventListener('click',e=>{if(e.target===$('accessPanel'))$('accessPanel').close()});
 $('openAccount').addEventListener('click',()=>{$('accessPanel').close();document.querySelector('.nav [data-tab="data"]').click();$('accountCard').scrollIntoView({block:'start'})});
-let fontLevel=0;function setFont(){document.documentElement.style.fontSize={'-2':'87.5%','-1':'94%',1:'112.5%',2:'125%'}[fontLevel]||''}
+let fontLevel=0;function setFont(){document.documentElement.style.fontSize={'-2':'82%','-1':'88%',1:'106.25%',2:'118.75%'}[fontLevel]||''}
 $('fontLarger').addEventListener('click',()=>{fontLevel=Math.min(2,fontLevel+1);setFont()});$('fontSmaller').addEventListener('click',()=>{fontLevel=Math.max(-2,fontLevel-1);setFont()});$('fontReset').addEventListener('click',()=>{fontLevel=0;setFont()});
 $('contrastToggle').addEventListener('click',e=>{document.body.classList.toggle('high-contrast');e.currentTarget.setAttribute('aria-pressed',String(document.body.classList.contains('high-contrast')))});
 $('motionToggle').addEventListener('click',e=>{document.body.classList.toggle('reduce-motion');e.currentTarget.setAttribute('aria-pressed',String(document.body.classList.contains('reduce-motion')))});
