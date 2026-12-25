@@ -314,3 +314,35 @@ test('a failed send closes the scene and keeps what was written', async () => {
   assert.equal(await page.inputValue('#message'), 'تفاصيل');
   await context.close();
 });
+
+test('on a small phone the whole type step, with Next, fits above the bottom bar', async () => {
+  const { context, page } = await open({ viewport: { width: 360, height: 659 } });
+  await page.click('.nav [data-tab="request"]');
+  await page.waitForTimeout(500);
+  const g = await page.evaluate(() => ({ next: document.getElementById('reqNext').getBoundingClientRect().bottom, nav: document.querySelector('.nav').getBoundingClientRect().top, tile: [...document.querySelectorAll('.req-type')].pop().getBoundingClientRect().bottom, nextTop: document.getElementById('reqNext').getBoundingClientRect().top }));
+  assert.ok(g.next <= g.nav, `Next ends at ${g.next}, the bar starts at ${g.nav}`);
+  assert.ok(g.tile <= g.nextTop, `the last tile (${g.tile}) is not covered by Next (${g.nextTop})`);
+  await context.close();
+});
+
+test('the success sound follows the server answer and can be switched off', async () => {
+  const { context, page, state } = await open();
+  await page.evaluate(() => { window.__notes = 0; const o = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { window.__notes++; return o.call(this); }; });
+  const send = async () => {
+    await page.click('.nav [data-tab="home"]');
+    await page.click('[data-quick-type="شكوى"]');
+    await page.fill('#subject', 'عنوان'); await page.fill('#message', 'تفاصيل');
+    await page.click('#reqNext'); await page.click('#submitBtn');
+    await page.waitForSelector('#sentOverlay.sent');
+    await page.waitForTimeout(100);
+    const n = await page.evaluate(() => window.__notes);
+    await page.click('#sentDone');
+    return n;
+  };
+  const first = await send();
+  assert.ok(first > 0, 'plays');
+  await page.click('#toggleAccess'); await page.click('#soundToggle'); await page.click('#closeAccess');
+  assert.equal(await send(), first, 'silent after switching off');
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});

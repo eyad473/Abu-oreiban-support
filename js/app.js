@@ -840,13 +840,40 @@ $('message').addEventListener('input',()=>$('messageCount').textContent=`${$('me
 function fileAsRequestPayload(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const value=String(reader.result||'');resolve({name:file.name,type:file.type,size:file.size,data:value.split(',')[1]||''})};reader.onerror=()=>reject(new Error(`تعذرت قراءة الملف: ${file.name}`));reader.readAsDataURL(file)})}
 
 let requestSubmissionInProgress=false;
+/* صوت النجاح: نغمة جرس قصيرة تُولَّد في المتصفح بلا ملف، ومواعيدها على ساعة الصوت نفسها فتطابق المشهد.
+   يُفتح الصوت لحظة الضغط على «إرسال» لأن المتصفحات تمنعه خارج لمسة المستخدم. */
+const SENT_SOUND_KEY='abuOreibanSentSound',LANDING=1.95;
+let sentAudio=null;
+const soundOn=()=>{try{return localStorage.getItem(SENT_SOUND_KEY)!=='off'}catch(e){return true}};
+const calmMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.classList.contains('reduce-motion');
+function openSentAudio(){if(!soundOn())return;try{sentAudio=sentAudio||new (window.AudioContext||window.webkitAudioContext)();sentAudio.resume()}catch(e){sentAudio=null}}
+function playSent(){
+ if(!sentAudio||sentAudio.state!=='running'||!soundOn())return;
+ const c=sentAudio,calm=calmMotion(),t0=c.currentTime+.02,land=t0+(calm?0:LANDING),out=c.createGain();out.gain.value=1.2;out.connect(c.destination);
+ if(!calm){ /* هواء الطيران: يعلو مع اللفة ثم يخفت عند الخيمة */
+  const n=c.createBufferSource(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const f=c.createBiquadFilter(),g=c.createGain();f.type='bandpass';f.Q.value=1.4;f.frequency.setValueAtTime(350,t0+.3);f.frequency.exponentialRampToValueAtTime(1500,t0+1.15);f.frequency.exponentialRampToValueAtTime(420,land);
+  g.gain.setValueAtTime(.0001,t0+.3);g.gain.exponentialRampToValueAtTime(.16,t0+1.1);g.gain.exponentialRampToValueAtTime(.0001,land);n.buffer=b;n.connect(f).connect(g).connect(out);n.start(t0+.3);n.stop(land);
+ }
+ /* نغمتان مع هبوط الطائرة، والثالثة مع اكتمال علامة الصح */
+ [[659.3,.05,.26,.9],[987.8,.17,.3,1.1],[1318.5,.5,.34,1.7]].forEach(([hz,at,vol,len])=>[[1,1],[2,.28],[3.01,.09]].forEach(([k,a])=>{
+  const o=c.createOscillator(),g=c.createGain(),t=land+at;o.frequency.value=hz*k;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol*a,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+len/k);o.connect(g).connect(out);o.start(t);o.stop(t+len/k+.05)}));
+}
+$('soundToggle').setAttribute('aria-pressed',String(soundOn()));
+$('soundToggle').addEventListener('click',()=>{const on=!soundOn();try{localStorage.setItem(SENT_SOUND_KEY,on?'on':'off')}catch(e){}$('soundToggle').setAttribute('aria-pressed',String(on))});
+/* نجوم على مسار الطائرة، تظهر كل واحدة لحظة مرورها */
+function drawSentSparks(){
+ const path=document.querySelector('.sent-trail'),total=path.getTotalLength();
+ $('sentSparks').innerHTML=Array.from({length:12},(_,i)=>{const f=(i+1)/13,p=path.getPointAtLength(total*f),side=i%2?7:-7,when=.3+1.65*Math.acos(1-2*f)/Math.PI;
+  return `<g transform="translate(${(p.x+side).toFixed(1)} ${(p.y+side).toFixed(1)}) scale(${i%3?.5:.8})"><path style="--d:${when.toFixed(2)}s" d="M0-7 1.8-1.8 7 0 1.8 1.8 0 7-1.8 1.8-7 0-1.8-1.8z"/></g>`}).join('');
+}
 /* مشهد الإرسال: طائرة ورقية تنتظر رد الخادم، ثم تصل إلى خيمة الإدارة فتضيء وتظهر بطاقة الطلب. */
 function closeSentScene(){const o=$('sentOverlay');if(!o.classList.contains('show'))return;o.classList.remove('show','sent');$('ticketResult').className='result';$('ticketResult').innerHTML=''}
 function openSentScene(){
  const o=$('sentOverlay'),started=Date.now(),token=supportSessionToken;
  const info={type:$('requestType').value,subject:$('subject').value.trim()};
  $('sentTitle').textContent='جارٍ إرسال طلبك…';$('ticketResult').className='result';$('ticketResult').innerHTML='';
- o.classList.remove('sent');o.classList.add('show');o.focus({preventScroll:true});
+ openSentAudio();o.classList.remove('sent');o.classList.add('show');drawSentSparks();o.focus({preventScroll:true});
  return {close:closeSentScene,async sent(b){
   await new Promise(r=>setTimeout(r,Math.max(0,650-(Date.now()-started))));
   if(token!==supportSessionToken)return;
@@ -858,7 +885,7 @@ function openSentScene(){
   $('sentDone').onclick=closeSentScene;
   $('sentFollow').onclick=async()=>{closeSentScene();document.querySelector('.nav [data-tab="notifications"]').click();
    for(let i=0;i<20;i++){const open=[...document.querySelectorAll('[data-open-ticket]')].find(x=>x.dataset.openTicket===String(b.ticketNo));if(open){open.click();open.closest('.request-card')?.scrollIntoView({block:'start'});return}await new Promise(r=>setTimeout(r,200))}};
-  o.classList.add('show','sent');$('sentFollow').focus({preventScroll:true});try{navigator.vibrate?.([30,60,40])}catch(e){}
+  o.classList.add('show','sent');$('sentFollow').focus({preventScroll:true});playSent();setTimeout(()=>{try{navigator.vibrate?.([25,95,35])}catch(e){}},calmMotion()?0:LANDING*1000+50);
  }};
 }
 document.addEventListener('keydown',e=>{const o=$('sentOverlay');if(!o.classList.contains('sent'))return;
@@ -872,7 +899,7 @@ $('toggleAccess').addEventListener('click',()=>$('accessPanel').showModal());
 $('closeAccess').addEventListener('click',()=>$('accessPanel').close());
 $('accessPanel').addEventListener('click',e=>{if(e.target===$('accessPanel'))$('accessPanel').close()});
 $('openAccount').addEventListener('click',()=>{$('accessPanel').close();document.querySelector('.nav [data-tab="data"]').click();$('accountCard').scrollIntoView({block:'start'})});
-let fontLevel=0;function setFont(){document.documentElement.style.fontSize={'-2':'82%','-1':'88%',1:'106.25%',2:'118.75%'}[fontLevel]||''}
+let fontLevel=0;function setFont(){document.documentElement.style.fontSize={'-2':'80%','-1':'85%',1:'100%',2:'112.5%'}[fontLevel]||''}
 $('fontLarger').addEventListener('click',()=>{fontLevel=Math.min(2,fontLevel+1);setFont()});$('fontSmaller').addEventListener('click',()=>{fontLevel=Math.max(-2,fontLevel-1);setFont()});$('fontReset').addEventListener('click',()=>{fontLevel=0;setFont()});
 $('contrastToggle').addEventListener('click',e=>{document.body.classList.toggle('high-contrast');e.currentTarget.setAttribute('aria-pressed',String(document.body.classList.contains('high-contrast')))});
 $('motionToggle').addEventListener('click',e=>{document.body.classList.toggle('reduce-motion');e.currentTarget.setAttribute('aria-pressed',String(document.body.classList.contains('reduce-motion')))});
