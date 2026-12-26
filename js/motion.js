@@ -18,17 +18,32 @@
  /* ---------- Navigation indicator ---------- */
  var nav=document.querySelector('.nav'),indicator=null;
  if(nav){indicator=document.createElement('span');indicator.className='nav-indicator';indicator.setAttribute('aria-hidden','true');nav.insertBefore(indicator,nav.firstChild)}
+ /* المؤشر كقطرة: يمتد نحو القسم الجديد أولًا، ثم يلحق به طرفه الآخر. يبدأ من مكانه الحالي حتى لو ضُغط زر آخر أثناء الحركة. */
+ var gliding=null;
+ function glide(a,b){
+  if(gliding)gliding.cancel();
+  if(!indicator.animate||Math.abs(a.x-b.x)<2)return;
+  var left=Math.min(a.x,b.x),right=Math.max(a.x+a.w,b.x+b.w),at=function(x,sy){return 'translate('+x+'px,'+b.y+'px) scaleY('+sy+')'};
+  gliding=indicator.animate([
+   {transform:at(a.x,1),width:a.w+'px',easing:'cubic-bezier(.5,0,.7,.4)'},
+   {transform:at(left,.72),width:(right-left)+'px',offset:.42,easing:'cubic-bezier(.2,.7,.3,1)'},
+   {transform:at(b.x+3,1.08),width:(b.w-6)+'px',offset:.78,easing:'ease-out'},
+   {transform:at(b.x,1),width:b.w+'px'}],{duration:460});
+ }
  function placeIndicator(instant){
   if(!nav||!indicator)return;
   var active=nav.querySelector('button.active');
   if(!active||!active.offsetWidth){nav.classList.remove('has-indicator');return}
   var mobile=window.matchMedia('(max-width:899px)').matches;
+  var box=nav.getBoundingClientRect(),now=indicator.getBoundingClientRect(),shown=nav.classList.contains('has-indicator')&&now.width>0;
+  var from={x:now.left-box.left-nav.clientLeft,w:now.width};
   var w=active.offsetWidth,h=active.offsetHeight,x=active.offsetLeft,y=active.offsetTop;
   if(mobile){var iw=Math.min(56,w-8),ih=32;x=x+(w-iw)/2;y=y+7;w=iw;h=ih}
   if(instant||!motionOK())nav.classList.add('ind-instant');
   nav.style.setProperty('--ind-w',w+'px');nav.style.setProperty('--ind-h',h+'px');
   nav.style.setProperty('--ind-x',x+'px');nav.style.setProperty('--ind-y',y+'px');
   nav.classList.add('has-indicator');
+  if(!instant&&shown&&motionOK())glide(from,{x:x,y:y,w:w});
   if(nav.classList.contains('ind-instant'))requestAnimationFrame(function(){requestAnimationFrame(function(){nav.classList.remove('ind-instant')})});
  }
  window.addEventListener('resize',function(){placeIndicator(true)});
@@ -50,12 +65,15 @@
    /* Show the new page from its beginning at once: no visible scrolling (the page sets smooth scrolling). */
    var top=panel.getBoundingClientRect().top;
    if(top<0){root.style.scrollBehavior='auto';window.scrollTo(0,window.scrollY+top-12);requestAnimationFrame(function(){root.style.scrollBehavior=''})}
+   /* تدخل الصفحة من جهة زرها في الشريط. */
+   var side=nav&&prev?nav.querySelector('[data-tab="'+name+'"]').offsetLeft-nav.querySelector('[data-tab="'+prev+'"]').offsetLeft:0;
+   panel.style.setProperty('--from',(side>0?1:side<0?-1:0)*2.75+'rem');
    panel.classList.remove('tab-enter','page-enter');
    void panel.offsetWidth;panel.classList.add('page-enter');
    clearTimeout(panel._pageTimer);panel._pageTimer=setTimeout(function(){panel.classList.remove('page-enter')},500);
    if(bar){bar.classList.remove('run');void bar.offsetWidth;bar.classList.add('run')}
    var btn=nav&&nav.querySelector('button.active');
-   if(btn){btn.classList.remove('nav-pop');void btn.offsetWidth;btn.classList.add('nav-pop');setTimeout(function(){btn.classList.remove('nav-pop')},400)}
+   if(btn){btn.classList.remove('nav-pop');void btn.offsetWidth;btn.classList.add('nav-pop');clearTimeout(btn._popTimer);btn._popTimer=setTimeout(function(){btn.classList.remove('nav-pop')},750)}
   };
  }
 

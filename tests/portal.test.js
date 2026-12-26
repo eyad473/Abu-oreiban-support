@@ -268,3 +268,17 @@ test('offline: the cached shell still loads with styles and scripts', async () =
   assert.equal(await page.evaluate(() => typeof window.tab), 'function', 'scripts served from cache');
   await context.close();
 });
+
+test('the page enters from the side of its button, and quick taps leave the bar right', async () => {
+  const { context, page, errors } = await open();
+  const from = name => page.evaluate(n => { document.querySelector(`.nav [data-tab="${n}"]`).click(); return parseFloat(document.getElementById('tab-' + n).style.getPropertyValue('--from')); }, name);
+  assert.ok(await from('data') < 0, 'data is at the left end');
+  assert.ok(await from('aid') > 0);
+  for (const n of ['notifications', 'home', 'data', 'aid', 'notifications']) { await from(n); await page.waitForTimeout(60); }
+  await page.waitForTimeout(700);
+  const off = await page.evaluate(() => { const c = e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }; return Math.abs(c(document.querySelector('.nav-indicator')) - c(document.querySelector('.nav button.active'))); });
+  assert.ok(off < 2, 'indicator under the open section');
+  assert.equal(await page.locator('.nav-pop, .page-enter').count(), 0, 'nothing is left animating');
+  assert.deepEqual(errors || [], []);
+  await context.close();
+});
