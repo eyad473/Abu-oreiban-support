@@ -61,17 +61,17 @@ function rememberTab(name){
 window.addEventListener('popstate',e=>{
  if(!e.state?.tab||$('portalMain').classList.contains('hidden'))return;
  restoringTab=true;try{window.tab(e.state.tab)}finally{restoringTab=false}
- if(e.state.tab==='notifications')refreshFamilyNotifications();
+ if(e.state.tab==='notifications'){if(e.state.ticket)showTicket(e.state.ticket);refreshFamilyNotifications()}
 });
 function tab(name){
- closeSentScene();closeAidSheet();
+ closeSentScene();closeAidSheet();leaveTicket();
  document.body.dataset.tab=name;
  rememberTab(name);
  if(name==='aid')aidLoad();
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.setAttribute('aria-current',b.dataset.tab===name?'page':'false')});
  ['home','data','aid','request','notifications'].forEach(t=>{const panel=$('tab-'+t),active=t===name;panel.classList.toggle('hidden',!active);if(active){panel.classList.remove('tab-enter');void panel.offsetWidth;panel.classList.add('tab-enter')}});
 }
-document.querySelectorAll('[data-go-tab]').forEach(button=>button.addEventListener('click',async()=>{const target=button.dataset.goTab;tab(target);if(target==='notifications'){await refreshFamilyNotifications();markVisibleNotificationsRead()}$('tab-'+target).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}));
+document.querySelectorAll('[data-go-tab]').forEach(button=>button.addEventListener('click',async()=>{const target=button.dataset.goTab;tab(target);if(target==='notifications'){await refreshFamilyNotifications()}$('tab-'+target).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}));
 // اختصارات الرئيسية: تفتح نموذج الطلب على النوع المختار مباشرة.
 document.querySelectorAll('[data-quick-type]').forEach(b=>b.addEventListener('click',()=>{
  tab('request');document.querySelector(`.req-type[data-type="${b.dataset.quickType}"]`).click();
@@ -374,6 +374,13 @@ function aidRender(){
   return head+`<button type="button" class="aid-entry" data-aid="${aidRecords.indexOf(x)}" data-kind="${k[0]}" style="--i:${Math.min(i,8)}"><span class="row-ico">${aidArt(k[2])}</span><span class="aid-entry-info"><b>${aidSafeText(x.type||'مساعدة')}</b><small>${aidSafeText(aidWhen(x.date))}</small>${who?`<small class="aid-who">${aidIcon('people')}${aidSafeText(who)}</small>`:''}</span>${qty?`<span class="aid-qty">${aidSafeText(qty)}</span>`:''}</button>`;
  }).join('');
 }
+/* يفتح نموذج الطلب معبّأً، ولا يمسح مسودة موجودة. */
+function startRequest(type,subject,line){
+ const s=$('subject'),t=$('message'),fresh=!s.value.trim()&&!t.value.trim();
+ tab('request');if(fresh)(document.querySelector(`.req-type[data-type="${CSS.escape(type)}"]`)||document.querySelector('.req-type[data-type="طلب آخر"]')).click();
+ if(!s.value.trim())s.value=subject.slice(0,160);if(!t.value.includes(line.trim()))t.value=t.value.trim()?t.value.trimEnd()+'\n'+line:line;
+ [s,t].forEach(e=>e.dispatchEvent(new Event('input',{bubbles:true})));if(!document.querySelector('.req-step[data-step="1"]').classList.contains('hidden'))$('reqNext').click();t.focus();
+}
 /* بطاقة الاستلام: كل ما هو مسجّل عن هذه المساعدة. */
 function openAidReceipt(x){
  const k=aidKindOf(x),items=aidContents(x),qty=aidQty(x),who=aidFor(x),ref=String(x.reference||'').trim(),sheet=$('aidSheet');
@@ -384,10 +391,7 @@ function openAidReceipt(x){
  $('aidIconEdit').onclick=()=>{const p=$('aidIcons');p.hidden=!p.hidden;$('aidIconEdit').setAttribute('aria-expanded',String(!p.hidden))};
  $('aidIcons').onclick=e=>{const b=e.target.closest('[data-art-pick]');if(!b)return;chooseAidIcon(x,b.dataset.artPick);openAidReceipt(x);$('aidIconEdit').focus();toast('تم حفظ الرمز')};
  if(ref)$('aidCopy').onclick=async()=>{try{await navigator.clipboard.writeText(ref);$('aidCopy').textContent='تم النسخ'}catch(e){$('aidCopy').textContent='تعذر النسخ'}};
- $('aidAsk').onclick=()=>{sheet.close();const line=`بخصوص استلام «${x.type||'مساعدة'}» بتاريخ ${aidDateLabel(x.date)}${ref?`، الرقم المرجعي ${ref}`:''}:\n`,s=$('subject'),t=$('message'),fresh=!s.value.trim()&&!t.value.trim();
-  tab('request');if(fresh)document.querySelector('.req-type[data-type="استفسار"]').click();
-  if(!s.value.trim())s.value=`ملاحظة على استلام ${x.type||'مساعدة'}`.slice(0,160);if(!t.value.includes(line.trim()))t.value=t.value.trim()?t.value.trimEnd()+'\n'+line:line; /* لا نمسح مسودة موجودة */
-  [s,t].forEach(e=>e.dispatchEvent(new Event('input',{bubbles:true})));if(!document.querySelector('.req-step[data-step="1"]').classList.contains('hidden'))$('reqNext').click();t.focus()};
+ $('aidAsk').onclick=()=>{sheet.close();startRequest('استفسار',`ملاحظة على استلام ${x.type||'مساعدة'}`,`بخصوص استلام «${x.type||'مساعدة'}» بتاريخ ${aidDateLabel(x.date)}${ref?`، الرقم المرجعي ${ref}`:''}:\n`)};
  if(!sheet.open)sheet.showModal();sheet.scrollTop=0;
 }
 function closeAidSheet(){if($('aidSheet').open)$('aidSheet').close()}
@@ -420,11 +424,12 @@ let familyNotificationSnapshot=new Map();
 let notificationsInitialized=false;
 const readNotifications=new Set();
 function notificationStorageKey(){const family=String(verifiedFamily?.familyId||$('familyId')?.value||'family').trim();return 'abuOreibanReadNotifications:'+family}
-function loadReadNotifications(){try{const a=JSON.parse(localStorage.getItem(notificationStorageKey())||'[]');readNotifications.clear();if(Array.isArray(a))a.forEach(x=>readNotifications.add(String(x)))}catch(e){readNotifications.clear()}}
+let firstVisit=false;
+function loadReadNotifications(){try{const saved=localStorage.getItem(notificationStorageKey());firstVisit=saved===null;const a=JSON.parse(saved||'[]');readNotifications.clear();if(Array.isArray(a))a.forEach(x=>readNotifications.add(String(x)))}catch(e){readNotifications.clear()}}
 function requestNoticeKey(x){return 'request:'+String(x.ticketNo||'')+':'+String(x.updatedAt||x.createdAt||'')+':'+String(x.status||'')+':'+String(x.staffReply||'')}
 function isRequestNotice(x){return !!String(x.staffReply||'').trim()||Number(x.updatedAt)>Number(x.createdAt)||!['جديد','قيد المتابعة'].includes(String(x.status||''))}
 function persistReadNotifications(){try{localStorage.setItem(notificationStorageKey(),JSON.stringify([...readNotifications].slice(-500)))}catch(e){}}
-function markVisibleNotificationsRead(){portalNotices.forEach(x=>readNotifications.add(x.id));familyRequests.filter(isRequestNotice).forEach(x=>readNotifications.add(requestNoticeKey(x)));persistReadNotifications();renderNotifications()}
+function markVisibleNotificationsRead(){familyRequests.filter(isRequestNotice).forEach(x=>readNotifications.add(requestNoticeKey(x)));persistReadNotifications();renderNotifications()}
 $('markAllNoticesRead').addEventListener('click',()=>{markVisibleNotificationsRead();toast('تم تحديد التحديثات كمقروءة','ok')});
 // لا يعاد رسم القائمة إذا لم يتغير شيء، وإذا تغيّر أثناء كتابة رد يبقى المؤشر ولوحة المفاتيح كما هما.
 let lastListMarkup='';
@@ -435,25 +440,71 @@ function setListMarkup(list,html){
  const box=typing&&document.getElementById(typing.id);
  if(box){box.focus({preventScroll:true});box.setSelectionRange(typing.start,typing.end);box.scrollTop=typing.scroll}
 }
+/* ---------- الإشعارات: قائمة بحسب الأيام، ثم صفحة لكل طلب ---------- */
+const NOTE_KINDS=[[/استفسار/,'ask','question'],[/شكوى/,'complain','alert'],[/اقتراح/,'idea','bulb'],[/بيانات/,'update','edit'],[/مساعدة/,'help','heart']];
+const noteKind=type=>NOTE_KINDS.find(k=>k[0].test(String(type||'')))||[0,'other','dots'];
+const noteIcon=n=>`<svg class="pi" aria-hidden="true" focusable="false"><use href="#i-${n}"/></svg>`;
+const noteClockFormat=new Intl.DateTimeFormat('ar-u-nu-latn',{hour:'numeric',minute:'2-digit'}),noteDayFormat=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long'}),noteMonthFormat=new Intl.DateTimeFormat('ar-u-nu-latn',{month:'long',year:'numeric'});
+const noteClock=t=>noteClockFormat.format(new Date(Number(t)));
+const noteDaysAgo=t=>{const day=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);return Math.round((day(new Date())-day(new Date(Number(t))))/864e5)};
+const noteDay=t=>{if(!Number(t))return '';const n=noteDaysAgo(t);return n<=0?'اليوم':n===1?'أمس':noteDayFormat.format(new Date(Number(t)))};
+const noteGroup=t=>{if(!Number(t))return 'بدون تاريخ';const n=noteDaysAgo(t);return n<=0?'اليوم':n===1?'أمس':n<7?'آخر سبعة أيام':noteMonthFormat.format(new Date(Number(t)))};
+const isUnread=x=>isRequestNotice(x)&&!readNotifications.has(requestNoticeKey(x));
+/* آخر كلام في الطلب: رد الإدارة أو رد الأسرة. */
+function lastWord(x){
+ const all=(Array.isArray(x.messages)?x.messages:[]).slice();
+ if(String(x.staffReply||'').trim()&&!all.some(m=>m.author==='staff'))all.push({author:'staff',body:x.staffReply,createdAt:x.repliedAt||x.updatedAt});
+ return all.sort((p,q)=>Number(q.createdAt)-Number(p.createdAt))[0];
+}
+function requestRow(x,time){
+ const ticket=String(x.ticketNo||''),k=noteKind(x.requestType),last=lastWord(x),done=isCompletedRequest(x.status);
+ const find=[x.subject,ticket,x.requestType,statusInfo(x.status).label,x.message,x.staffReply,...(x.messages||[]).map(m=>m.body)].join(' ').toLocaleLowerCase('ar');
+ return `<article class="request-card" data-kind="${k[1]}" data-notice-unread="${isUnread(x)}" data-request-state="${done?'completed':'pending'}" data-find="${esc(find)}"><span class="row-ico">${noteIcon(k[2])}</span><div class="note-body"><div class="note-line"><button type="button" class="note-open" data-open-ticket="${esc(ticket)}" aria-expanded="false">${esc(x.subject||x.requestType||'طلب')}</button><time>${esc(noteDaysAgo(time)<=1?noteClock(time):noteDay(time))}</time></div><p class="note-last">${last?`<b>${last.author==='staff'?'الإدارة:':'أنت:'}</b> ${esc(last.body)}`:esc(done?x.message||'':'بانتظار رد الإدارة')}</p><div class="note-foot">${statusMarkup(x.status)}<span>رقم <span dir="ltr">${esc(ticket)}</span></span></div>${window.requestStepper?requestStepper(x.status):''}</div></article>`;
+}
+function requestPage(x){
+ const ticket=String(x.ticketNo||''),k=noteKind(x.requestType);
+ return `<article class="request-card is-open" data-kind="${k[1]}" data-notice-unread="false"><header class="note-head"><button type="button" class="icon-btn" data-open-ticket="${esc(ticket)}" aria-expanded="true" aria-label="رجوع إلى القائمة">${noteIcon('back')}</button><span class="row-ico">${noteIcon(k[2])}</span><div><h2>${esc(x.subject||x.requestType||'طلب')}</h2><small>${esc(x.requestType||'')}${x.confidential?' · سرّي':''}</small></div>${statusMarkup(x.status)}</header>
+ <div class="note-info">${window.requestStepper?requestStepper(x.status):''}<dl><div><dt>رقم الطلب</dt><dd><button type="button" data-copy-ticket="${esc(ticket)}" aria-label="نسخ رقم الطلب ${esc(ticket)}"><span dir="ltr">${esc(ticket)}</span>${noteIcon('clipboard')}</button></dd></div><div><dt>أُرسل</dt><dd>${esc(dateTimeLabel(x.createdAt))}</dd></div><div><dt>آخر تحديث</dt><dd>${esc(dateTimeLabel(x.updatedAt||x.createdAt))}</dd></div></dl></div>
+ <div class="request-detail">${window.requestDetailExtras?requestDetailExtras(x):`<p>${esc(x.message||'')}</p><p>${esc(x.staffReply||'')}</p>`}</div></article>`;
+}
+let openTicket='',listScroll=0;
+const jump=y=>window.scrollTo({top:y,behavior:'instant'});
+function showTicket(ticket){
+ openTicket=String(ticket);renderNotifications();
+ const card=document.querySelector('.request-card.is-open');if(!card)return;
+ jump(window.scrollY+card.getBoundingClientRect().top-(parseFloat(getComputedStyle(card.querySelector('.note-head')).top)||0));
+ const last=[...card.querySelectorAll('.thread-msg')].pop();
+ if(last&&last.getBoundingClientRect().bottom>innerHeight-140)jump(window.scrollY+Math.min(last.getBoundingClientRect().top-110,last.getBoundingClientRect().bottom-innerHeight+150));
+ card.classList.add('note-in');card.querySelector('[data-open-ticket]').focus({preventScroll:true});
+}
+/* العودة إلى القائمة، من الزر أو زر الرجوع في الجوال أو الشريط السفلي. */
+function leaveTicket(){
+ if(!openTicket)return;const was=openTicket;openTicket='';
+ if(!restoringTab&&history.state?.ticket)history.replaceState({tab:'notifications'},'');
+ renderNotifications();
+ requestAnimationFrame(()=>{if(openTicket||document.body.dataset.tab!=='notifications')return;jump(listScroll);[...document.querySelectorAll('.note-open')].find(b=>b.dataset.openTicket===was)?.focus({preventScroll:true})});
+}
 function renderNotifications(){
  const list=$('notificationList'),bell=$('bellCount'),nav=$('navBellCount');if(!list)return;
+ const reading=openTicket&&familyRequests.find(x=>String(x.ticketNo||'')===openTicket);
+ if(reading&&isUnread(reading)&&!document.hidden){readNotifications.add(requestNoticeKey(reading));persistReadNotifications()}
+ document.body.classList.toggle('note-reading',!!reading);
  const n=portalNotices.filter(x=>!readNotifications.has(x.id)).length+familyRequests.filter(x=>isRequestNotice(x)&&!readNotifications.has(requestNoticeKey(x))).length;
  [bell,nav].forEach(el=>{if(!el)return;el.textContent=n;el.classList.toggle('hidden',!n)});
- const notices=portalNotices.map(x=>`<article class="notice-item" data-notice-unread="${!readNotifications.has(x.id)}"><span class="notice-dot"></span><div><b>${esc(x.title)}</b><p>${esc(x.body)}</p><small>${esc(x.when||'')}</small></div></article>`).join('');
- const expandedTickets=new Set([...list.querySelectorAll('.request-card .request-actions button[aria-expanded="true"]')].map(b=>b.dataset.openTicket));
+ const notices=portalNotices.map(x=>`<article class="notice-item" data-find="${esc(x.title+' '+x.body)}"><b>${esc(x.title)}</b><p>${esc(x.body)}</p><small>${esc(x.when||'')}</small></article>`).join('');
  const sortedRequests=[...familyRequests].sort((a,b)=>{
   const mode=$('requestSort')?.value||'updated';
   const field=mode==='updated'?'updatedAt':'createdAt';
   const aTime=Number(a[field]||a.createdAt||0),bTime=Number(b[field]||b.createdAt||0);
   return mode==='oldest'?aTime-bTime:bTime-aTime;
  });
- const requests=sortedRequests.map(x=>{
-   const st=statusInfo(x.status);
-   const ticket=String(x.ticketNo||'');const expanded=expandedTickets.has(ticket);
-   const completed=isCompletedRequest(x.status);
-   return `<article class="request-card" data-notice-unread="${isRequestNotice(x)&&!readNotifications.has(requestNoticeKey(x))}" data-request-state="${completed?'completed':'pending'}"><div class="request-card-head"><b>${esc(x.subject||x.requestType||'طلب')}</b>${statusMarkup(x.status)}</div>${window.requestStepper?requestStepper(x.status):''}<p class="request-meta"><b>رقم الطلب:</b> <span dir="ltr">${esc(x.ticketNo)}</span> · <b>النوع:</b> ${esc(x.requestType)}<br><small>تاريخ الإرسال: ${esc(dateTimeLabel(x.createdAt))}</small></p><div class="request-actions"><button type="button" class="btn secondary" data-open-ticket="${esc(x.ticketNo)}" aria-expanded="${expanded}" aria-label="${expanded?'إخفاء':'عرض'} تفاصيل الطلب ${esc(ticket)}">${expanded?'إخفاء التفاصيل':'عرض التفاصيل'}</button></div><div class="request-detail ${expanded?'':'hidden'}">${window.requestDetailExtras?requestDetailExtras(x):'<b>تفاصيل الطلب</b><div>'+esc(x.message||'لا توجد تفاصيل مسجلة')+'</div><b>حالة الطلب</b><div>'+esc(st.label)+'</div><b>رد إدارة المخيم</b><div>'+esc(String(x.staffReply||'لم يصدر رد من الإدارة حتى الآن.'))+'</div>'}<small class="request-updated">آخر تحديث: ${esc(dateTimeLabel(x.updatedAt||x.createdAt))}</small></div></article>`;
- }).join('');
- setListMarkup(list,(notices+requests)||(!notificationsInitialized&&supportSessionToken&&window.skeletonMarkup?skeletonMarkup('جارٍ تحميل طلباتك…',2,'row'):'<div class="notification-empty">لا توجد طلبات أو إشعارات حتى الآن. ستظهر هنا طلباتك وردود الإدارة.</div>'));
+ const field=($('requestSort').value==='updated')?'updatedAt':'createdAt',groups=new Map();
+ for(const x of sortedRequests){const t=Number(x[field]||x.createdAt||0),g=noteGroup(t);groups.set(g,(groups.get(g)||'')+requestRow(x,t))}
+ const requests=[...groups].map(([name,rows])=>`<section class="note-group"><h3 class="aid-month">${esc(name)}</h3>${rows}</section>`).join('');
+ const empty=notificationsInitialized||!supportSessionToken||!window.skeletonMarkup?`<div class="notification-empty"><span class="aid-empty">${noteIcon('bell')}</span><b>لا توجد طلبات حتى الآن</b><p>أرسل أول طلب، وستتابع حالته وردود الإدارة من هنا.</p><button type="button" class="btn" data-note-new>${noteIcon('send')}إرسال طلب</button></div>`:skeletonMarkup('جارٍ تحميل طلباتك…',3,'row');
+ setListMarkup(list,reading?requestPage(reading):(requests||empty)+(notices?`<section class="note-group"><h3 class="aid-month">تنبيهات الجهاز</h3>${notices}</section>`:''));
+ [['noteAll',familyRequests.length],['noteUnread',n],['notePending',familyRequests.filter(x=>!isCompletedRequest(x.status)).length],['noteDone',familyRequests.filter(x=>isCompletedRequest(x.status)).length]].forEach(([id,v])=>{$(id).textContent=notificationsInitialized?v:'—'});
+ $('markAllNoticesRead').hidden=!n;$('tab-notifications').classList.toggle('has-news',n>0);
  applyNotificationFilters();
  const ready=notificationsInitialized;
  const requestCount=$('homeRequestCount');if(requestCount)requestCount.textContent=ready?String(familyRequests.length):'—';
@@ -466,36 +517,38 @@ function renderNotifications(){
 }
 // Stage 6: client-side filters only; no additional server calls or data changes.
 function isCompletedRequest(status){return /تم\s*الحل|محلول|مكتمل|منجز|مرفوض|رفض|مغلق|ملغي/.test(String(status||''))}
-let activeRequestStatusFilter='all';
-$('requestStatusFilter').addEventListener('change',e=>{activeRequestStatusFilter=e.target.value;applyNotificationFilters()});
 $('requestSort').addEventListener('change',renderNotifications);
 $('homeRefreshRequests').addEventListener('click',async()=>{const button=$('homeRefreshRequests');if(!navigator.onLine){toast('لا يمكن تحديث الملخص دون اتصال بالإنترنت','err');return;}if(!supportSessionToken){toast('يرجى التحقق من الهوية أولاً','err');return;}button.disabled=true;button.classList.add('is-busy');try{await refreshFamilyNotifications();renderNotifications();toast('تم تحديث الملخص')}finally{button.disabled=false;button.classList.remove('is-busy')}});
 let activeNotificationFilter='all';
 function applyNotificationFilters(){
  const list=$('notificationList');if(!list)return;
  const term=String($('notificationSearch')?.value||'').trim().toLocaleLowerCase('ar');
- let visible=0;
- list.querySelectorAll('.notice-item,.request-card').forEach(card=>{
-  const kind=card.classList.contains('request-card')?'requests':'notices';
-  const statusMatch=kind!=='requests'||activeRequestStatusFilter==='all'||card.dataset.requestState===activeRequestStatusFilter;
-  const show=(activeNotificationFilter==='all'||activeNotificationFilter===kind||(activeNotificationFilter==='unread'&&card.dataset.noticeUnread==='true'))&&statusMatch&&(!term||card.textContent.toLocaleLowerCase('ar').includes(term));
+ const f=activeNotificationFilter;let visible=0;
+ list.querySelectorAll('.notice-item,.request-card:not(.is-open)').forEach(card=>{
+  const show=(f==='all'||f===card.dataset.requestState||(f==='unread'&&card.dataset.noticeUnread==='true'))&&(!term||card.dataset.find.includes(term));
   card.classList.toggle('hidden',!show);if(show)visible++;
  });
- let empty=$('notificationFilteredEmpty');
- if(!empty){empty=document.createElement('div');empty.id='notificationFilteredEmpty';empty.className='notification-empty hidden';empty.textContent='لا توجد نتائج مطابقة للبحث أو التصفية.';list.appendChild(empty)}
- empty.classList.toggle('hidden',visible>0||!!list.querySelector('.notification-empty:not(#notificationFilteredEmpty)'));
- const summary=$('requestTrackingSummary');if(summary){const total=familyRequests.length;const pending=familyRequests.filter(x=>!isCompletedRequest(x.status)).length;const shown=[...list.querySelectorAll('.request-card')].filter(x=>!x.classList.contains('hidden')).length;summary.textContent=!notificationsInitialized?'':!total?'لم ترسل أي طلب بعد.':`${countLabel(total,['طلب','طلبان','طلبات','طلبًا'])}، منها ${pending} مفتوحة${shown<total?`، يظهر ${shown}`:''}`;}
+ list.querySelectorAll('.note-group').forEach(g=>g.classList.toggle('hidden',!g.querySelector('article:not(.hidden)')));
+ $('notificationFilteredEmpty')?.remove();
+ if(!visible&&list.querySelector('.note-group'))list.insertAdjacentHTML('beforeend',`<div class="notification-empty" id="notificationFilteredEmpty"><span class="aid-empty">${noteIcon(f==='unread'&&!term?'check':'search')}</span><b>${term?'لا توجد نتائج لهذا البحث':f==='unread'?'اطلعت على كل جديد':f==='pending'?'لا توجد طلبات مفتوحة':'لا توجد طلبات هنا'}</b><button type="button" class="btn secondary" data-note-all>عرض كل الطلبات</button></div>`);
+ const summary=$('requestTrackingSummary');if(summary){const total=familyRequests.length;const pending=familyRequests.filter(x=>!isCompletedRequest(x.status)).length;const shown=openTicket?total:list.querySelectorAll('.request-card:not(.hidden)').length;summary.textContent=!notificationsInitialized?'':!total?'لم ترسل أي طلب بعد.':`${countLabel(total,['طلب','طلبان','طلبات','طلبًا'])}، منها ${pending} مفتوحة${shown<total?`، يظهر ${shown}`:''}`;}
 }
-document.querySelectorAll('[data-notice-filter]').forEach(btn=>btn.addEventListener('click',()=>{
- activeNotificationFilter=btn.dataset.noticeFilter;
- document.querySelectorAll('[data-notice-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
- applyNotificationFilters();
-}));
+function setNoticeFilter(value){activeNotificationFilter=value;document.querySelectorAll('[data-notice-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.noticeFilter===value)));applyNotificationFilters()}
+document.querySelectorAll('[data-notice-filter]').forEach(b=>b.addEventListener('click',()=>setNoticeFilter(b.dataset.noticeFilter)));
 $('notificationSearch').addEventListener('input',applyNotificationFilters);
-$('notificationList').addEventListener('click',e=>{const btn=e.target.closest('[data-open-ticket]');if(!btn)return;const detail=btn.closest('.request-card')?.querySelector('.request-detail');if(!detail)return;const opening=detail.classList.contains('hidden');detail.classList.toggle('hidden',!opening);btn.textContent=opening?'إخفاء التفاصيل':'عرض التفاصيل';btn.setAttribute('aria-expanded',String(opening));btn.setAttribute('aria-label',(opening?'إخفاء':'عرض')+' تفاصيل الطلب '+btn.dataset.openTicket)});
-function addPortalNotice(title,body,when='الآن'){portalNotices.unshift({id:'local:'+Date.now()+':'+portalNotices.length,title,body,when});renderNotifications()}
+$('notificationList').addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.openTicket!==undefined){
+  if(openTicket){if(history.state?.ticket)history.back();else leaveTicket();return}
+  listScroll=window.scrollY;history.pushState({tab:'notifications',ticket:d.openTicket},'');showTicket(d.openTicket);
+ }else if(d.copyTicket){try{await navigator.clipboard.writeText(d.copyTicket);toast('تم نسخ رقم الطلب','ok')}catch(err){toast('تعذر النسخ','err')}}
+ else if(d.noteNew!==undefined)tab('request');
+ else if(d.noteAll!==undefined){$('notificationSearch').value='';setNoticeFilter('all')}
+ else if(d.followUp){const x=familyRequests.find(r=>String(r.ticketNo)===d.followUp);if(x)startRequest(x.requestType,`متابعة للطلب رقم ${d.followUp}`,`بخصوص طلبي السابق رقم ${d.followUp} «${x.subject||x.requestType}»:\n`)}
+});
+function addPortalNotice(title,body,when='الآن'){const id='local:'+Date.now()+':'+portalNotices.length;readNotifications.add(id);portalNotices.unshift({id,title,body,when});renderNotifications()}
 async function openNotifications(){tab('notifications');await refreshFamilyNotifications();$('tab-notifications').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
-$('openNotifications').addEventListener('click',openNotifications);$('refreshNotifications').addEventListener('click',refreshFamilyNotifications);$('refreshAnnouncements').addEventListener('click',()=>{if(!navigator.onLine){toast('تحديث الإعلانات يحتاج اتصالاً بالإنترنت','err');return;}loadOfficialAnnouncements();toast('جارٍ التحقق من الإعلانات','ok')});
+$('openNotifications').addEventListener('click',openNotifications);$('refreshNotifications').addEventListener('click',async()=>{const b=$('refreshNotifications');if(!navigator.onLine){toast('لا يوجد اتصال بالإنترنت','err');return}b.disabled=true;b.classList.add('is-busy');try{await refreshFamilyNotifications()}finally{b.disabled=false;b.classList.remove('is-busy')}});$('refreshAnnouncements').addEventListener('click',()=>{if(!navigator.onLine){toast('تحديث الإعلانات يحتاج اتصالاً بالإنترنت','err');return;}loadOfficialAnnouncements();toast('جارٍ التحقق من الإعلانات','ok')});
 let familyNotificationsBusy=false;
 let familyNotificationsLastFetch=0;
 async function refreshFamilyNotifications(){
@@ -523,6 +576,9 @@ async function refreshFamilyNotifications(){
   familyNotificationSnapshot=current;
   familyRequests=items;
   notificationsInitialized=true;
+  /* أول دخول من هذا الجهاز: ما مضى عليه أكثر من ثلاثة أيام ليس خبرًا جديدًا. */
+  if(firstVisit){firstVisit=false;items.filter(x=>Number(x.updatedAt||x.createdAt)<Date.now()-3*864e5).forEach(x=>readNotifications.add(requestNoticeKey(x)));persistReadNotifications()}
+  $('noteLive').textContent='يتحدّث تلقائيًا · '+noteClock(Date.now());
   renderNotifications();
   if(freshUpdates.length){
    const latest=freshUpdates[0];
@@ -917,7 +973,7 @@ function sessionExpired(){
  msg('lookupMsg','انتهت جلسة الدخول. أدخل رقم الهوية للمتابعة، ومسودة طلبك محفوظة.','info');
 }
 function closePortal(){
- closeSentScene();closeAidSheet();
+ closeSentScene();closeAidSheet();openTicket='';setNoticeFilter('all');
  if($('accessPanel').open)$('accessPanel').close();
  document.title=PAGE_TITLE;history.replaceState(null,'');
  localStorage.removeItem(SUPPORT_SESSION_KEY);supportSessionToken='';verifiedFamily=null;residentFundRequest++;$('residentFund').hidden=true;closeFundLive();resetCorrectionEditor();activeChallengeId='';familyRequests=[];portalNotices.length=0;familyNotificationSnapshot.clear();notificationsInitialized=false;renderNotifications();
@@ -1000,7 +1056,7 @@ function openSentScene(){
   $('ticketResult').innerHTML=`<div class="sent-ticket"><small>رقم الطلب</small><div class="sent-no"><strong class="ticket" dir="ltr" aria-label="${esc(b.ticketNo)}">${[...String(b.ticketNo)].map((d,i)=>`<span style="--i:${i}">${esc(d)}</span>`).join('')}</strong><button type="button" class="icon-btn" id="copyTicket" aria-label="نسخ رقم الطلب"><svg class="pi" aria-hidden="true" focusable="false"><use href="#i-clipboard"/></svg></button></div><div class="sent-about"><b>${esc(info.subject)}</b><small>${esc([info.type,files?(files===1?'مرفق واحد':files===2?'مرفقان':files+' مرفقات'):''].filter(Boolean).join('، '))}</small></div>${window.requestStepper?requestStepper(b.status||'قيد المتابعة'):statusMarkup(b.status||'قيد المتابعة')}</div><p class="sent-note">الرقم محفوظ في الإشعارات، وسيصلك الرد هناك.</p><div class="sent-actions"><button type="button" class="btn" id="sentFollow">متابعة الطلب</button><button type="button" class="btn" id="sentDone">تم</button></div>`;
   $('sentDone').onclick=closeSentScene;
   $('sentFollow').onclick=async()=>{closeSentScene();document.querySelector('.nav [data-tab="notifications"]').click();
-   for(let i=0;i<20;i++){const open=[...document.querySelectorAll('[data-open-ticket]')].find(x=>x.dataset.openTicket===String(b.ticketNo));if(open){open.click();open.closest('.request-card')?.scrollIntoView({block:'start'});return}await new Promise(r=>setTimeout(r,200))}};
+   for(let i=0;i<20;i++){const open=[...document.querySelectorAll('[data-open-ticket]')].find(x=>x.dataset.openTicket===String(b.ticketNo));if(open){if(!openTicket)open.click();return}await new Promise(r=>setTimeout(r,200))}};
   o.classList.add('show','sent');$('sentFollow').focus({preventScroll:true});playSent();setTimeout(()=>{try{navigator.vibrate?.([25,95,35])}catch(e){}},calmMotion()?0:LANDING*1000+50);
  }};
 }

@@ -35,7 +35,7 @@
   else if(info.cls==='rejected'){cur=3;last='مرفوض';cls=' is-final is-rejected'}
   steps[3]=last;
   return '<ol class="req-track'+cls+'" aria-label="مراحل الطلب: '+safe(steps[cur])+'">'+steps.map(function(s,i){
-   return '<li class="'+(i<cur?'done':i===cur?'current':'')+'"'+(i===cur?' aria-current="step"':'')+'><span class="dot"></span>'+safe(s)+'</li>'}).join('')+'</ol>';
+   return '<li class="'+(i<cur?'done':i===cur?'current':'')+'"'+(i===cur?' aria-current="step"':'')+'><span class="dot"></span><span class="lbl">'+safe(s)+'</span></li>'}).join('')+'</ol>';
  };
  /* Unread badge pops when the number grows */
  var lastBadge=0;

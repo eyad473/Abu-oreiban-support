@@ -139,8 +139,9 @@ test('IndexNow key file is served and matches the submit script', async () => {
 
 test('no family data in public pages or the sitemap', async () => {
   const pages = Object.values(PUBLIC_FILES).map(read).join('\n') + await (await get('/sitemap.xml')).text();
-  // No national-ID-like or phone-like numbers (9+ digits) outside the IndexNow/Google tokens.
-  const text = pages.replace(/google17777bc5c25a3d45|7123cttNb1dUYTMK9/g, '');
+  // No national-ID-like or phone-like numbers (9+ digits) outside the IndexNow/Google tokens
+  // and the ?v= build stamps (a hex hash that can happen to be all digits).
+  const text = pages.replace(/google17777bc5c25a3d45|7123cttNb1dUYTMK9|\?v=[0-9a-f]{10}(?=")/g, '');
   assert.doesNotMatch(text.replace(/<svg[\s\S]*?<\/svg>/g, ''), /(?<![\w.#-])\d{9,}(?![\w.-])/);
 });
 

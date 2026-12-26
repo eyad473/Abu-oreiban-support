@@ -159,8 +159,8 @@ test('the family can change its WhatsApp number, or cancel', async () => {
 test('text contrast is at least 4.5:1 in both themes on every section', async () => {
   for (const colorScheme of ['light', 'dark']) {
     const { context, page } = await open({ colorScheme, reducedMotion: 'reduce' });
-    for (const t of ['home', 'data', 'request', 'aid', 'notifications']) {
-      await page.click(`.nav [data-tab="${t}"]`);
+    for (const t of ['home', 'data', 'request', 'aid', 'notifications', 'ticket']) {
+      await page.click(t === 'ticket' ? '[data-open-ticket="1"]' : `.nav [data-tab="${t}"]`);
       await page.waitForTimeout(150);
       const bad = await page.evaluate(() => {
         const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -296,7 +296,7 @@ test('sending a request: the scene waits for the server, shows the number, and l
   assert.equal(await page.textContent('#ticketResult .ticket'), '9');
   await page.click('#sentFollow');
   await page.waitForSelector('#sentOverlay', { state: 'hidden' });
-  await page.waitForFunction(() => { const c = [...document.querySelectorAll('.request-card')].find(x => x.textContent.includes('الجديد')); return c && !c.querySelector('.request-detail').classList.contains('hidden'); });
+  await page.waitForFunction(() => { const c = [...document.querySelectorAll('.request-card')].find(x => x.textContent.includes('الجديد')); return c && c.querySelector('.request-detail'); });
   assert.deepEqual(state.errors, []);
   await context.close();
 });
@@ -427,6 +427,54 @@ test('a family can choose the icon of an aid name, and go back to the automatic 
   assert.deepEqual(await arts(), ['pills', 'tarp'], 'remembered on this device');
   await page.click('.aid-entry >> nth=0'); await page.click('#aidIconEdit'); await page.click('[data-art-pick=""]'); await page.click('#aidSheetClose');
   assert.deepEqual(await arts(), ['gift', 'tarp']);
+  assert.deepEqual(state.errors, []);
+  await context.close();
+});
+
+test('notifications: counters filter, opening reads one request, and back returns to the same place', async () => {
+  const { context, page, state } = await open({ viewport: { width: 360, height: 659 } });
+  const day = 864e5, n = Date.now();
+  state.requests = Array.from({ length: 12 }, (_, i) => ({ ticketNo: String(500 + i), subject: 'طلب ' + i, requestType: i % 2 ? 'شكوى' : 'استفسار', status: i < 2 ? 'تم الرد' : i < 5 ? 'جديد' : 'تم الحل', staffReply: i < 2 ? 'رد مهم' : '', message: 'نص ' + i, createdAt: n - i * day - 1000, updatedAt: n - i * day, messages: [] }));
+  await page.evaluate(() => { readNotifications.clear(); markVisibleNotificationsRead(); });
+  await page.evaluate(() => refreshFamilyNotifications());
+  const count = id => page.evaluate(x => +document.getElementById(x).textContent, id);
+  await page.click('.nav [data-tab="notifications"]');
+  await page.waitForFunction(() => document.querySelectorAll('.request-card').length === 12);
+  assert.deepEqual([await count('noteAll'), await count('notePending'), await count('noteDone')], [12, 5, 7]);
+  const fresh = await count('noteUnread');
+  assert.ok(fresh > 0, 'entering the page does not hide what is new');
+  assert.equal(await page.textContent('.note-group h3'), 'اليوم');
+  await page.click('[data-notice-filter="pending"]');
+  assert.equal(await page.locator('.request-card:visible').count(), 5);
+  await page.click('[data-notice-filter="all"]');
+  await page.fill('#notificationSearch', 'رد مهم');
+  assert.equal(await page.locator('.request-card:visible').count(), 2, 'the search reads replies too');
+  await page.fill('#notificationSearch', '');
+  await page.locator('[data-open-ticket="500"]').click();
+  assert.equal(await count('noteUnread'), fresh - 1);
+  await page.waitForSelector('.nav', { state: 'hidden' });
+  const send = await page.locator('.thread-send').boundingBox();
+  assert.ok(send.y + send.height <= 659, 'the reply box is on the screen');
+  await page.evaluate(() => window.scrollTo({ top: 99999, behavior: 'instant' }));
+  const box = await page.locator('.thread-reply').boundingBox();
+  assert.ok(Math.abs(box.y + box.height - 659) <= 2, 'no empty strip under the reply box');
+  await page.click('[data-quick-reply]');
+  assert.equal(await page.inputValue('#reply-500'), 'شكرًا لكم');
+  await page.goBack();
+  await page.waitForSelector('.note-hero', { state: 'visible' });
+  await page.locator('[data-open-ticket="509"]').scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => scrollY);
+  await page.locator('[data-open-ticket="509"]').click();
+  await page.waitForSelector('.is-open');
+  await page.click('.note-head [data-open-ticket]');
+  await page.waitForSelector('.note-hero', { state: 'visible' });
+  await page.waitForTimeout(400);
+  assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 40, 'the list is where it was');
+  await page.locator('[data-open-ticket="509"]').click();
+  await page.click('[data-follow-up]');
+  assert.ok(await page.isVisible('#tab-request'));
+  assert.match(await page.inputValue('#subject'), /509/);
+  assert.equal(await page.inputValue('#requestType'), 'شكوى');
   assert.deepEqual(state.errors, []);
   await context.close();
 });

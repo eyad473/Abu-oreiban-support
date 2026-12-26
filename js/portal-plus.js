@@ -39,19 +39,25 @@ const ownReplies=new Set();
 window.__ownReplyTickets=ownReplies;
 const ALLOWED_FILES=new Set(['image/jpeg','image/png','image/webp','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
 
-function filesLine(files){return files&&files.length?`<small class="thread-files">مرفقات: ${files.map(f=>esc(f.name)).join('، ')}</small>`:''}
+function filesLine(files){return files&&files.length?`<span class="thread-files">${files.map(f=>`<span>${noteIcon('clip')}${esc(f.name)}</span>`).join('')}</span>`:''}
 function threadMarkup(x){
  const msgs=Array.isArray(x.messages)?x.messages.slice():[];
  if(!msgs.some(m=>m.author==='staff')&&String(x.staffReply||'').trim())msgs.push({author:'staff',body:x.staffReply,createdAt:x.repliedAt||x.updatedAt});
  msgs.sort((a,b)=>Number(a.createdAt)-Number(b.createdAt));
- const first=`<div class="thread-msg family"><small>أنت · ${esc(fmtDate(x.createdAt))}</small><p>${esc(x.message||'')}</p>${x.requestedChanges?`<p class="thread-extra"><b>البيانات المطلوب تحديثها:</b> ${esc(x.requestedChanges)}</p>`:''}${filesLine(x.attachments)}</div>`;
- return '<div class="request-thread">'+first+msgs.map(m=>`<div class="thread-msg ${m.author==='staff'?'staff':'family'}"><small>${m.author==='staff'?'إدارة المخيم':'أنت'} · ${esc(fmtDate(m.createdAt))}</small><p>${esc(m.body)}</p>${filesLine(m.attachments)}</div>`).join('')+(msgs.some(m=>m.author==='staff')?'':'<p class="thread-wait">لم يصل رد من الإدارة بعد. سيصلك إشعار عند الرد.</p>')+'</div>';
+ const all=[{author:'family',body:x.message||'',createdAt:x.createdAt,extra:x.requestedChanges,attachments:x.attachments},...msgs];
+ let day='';
+ const rows=all.map(m=>{
+  const staff=m.author==='staff',d=noteDay(m.createdAt),sep=d&&d!==day?`<p class="thread-day"><span>${esc(d)}</span></p>`:'';day=d||day;
+  return `${sep}<div class="thread-msg ${staff?'staff':'family'}"><small>${staff?noteIcon('tent')+'إدارة المخيم':'أنت'}</small><p>${esc(m.body)}</p>${m.extra?`<p class="thread-extra"><b>البيانات المطلوب تحديثها:</b> ${esc(m.extra)}</p>`:''}${filesLine(m.attachments)}<time>${Number(m.createdAt)?esc(noteClock(m.createdAt)):''}</time></div>`;
+ }).join('');
+ const st=statusInfo(x.status),end=CLOSED.test(String(x.status||''))?`<p class="thread-event is-${st.cls}">${noteIcon(st.cls==='rejected'?'close':'check')}${st.cls==='rejected'?'لم تتم الموافقة على الطلب':st.cls==='done'?'تم حل الطلب':'أُغلق الطلب'}${x.resolvedAt?' · '+esc(dateTimeLabel(x.resolvedAt)):''}</p>`:'';
+ return '<div class="request-thread">'+rows+(end||(msgs.some(m=>m.author==='staff')?'':`<p class="thread-wait">${noteIcon('clock')}لم يصل رد من الإدارة بعد. سيصلك إشعار عند الرد.</p>`))+'</div>';
 }
 function replyBoxMarkup(x){
  const ticket=String(x.ticketNo||'');
- if(CLOSED.test(String(x.status||'')))return '<p class="thread-closed">هذا الطلب مغلق. إذا احتجت متابعة أخرى أرسل طلبًا جديدًا.</p>';
+ if(CLOSED.test(String(x.status||'')))return `<div class="thread-closed"><p>هذا الطلب مغلق. إذا بقي عندك شيء بخصوصه، أرسل طلب متابعة.</p><button type="button" class="btn secondary" data-follow-up="${esc(ticket)}">${noteIcon('send')}إرسال طلب متابعة</button></div>`;
  const files=replyFiles.get(ticket)||[];
- return `<form class="thread-reply" data-reply-ticket="${esc(ticket)}" novalidate><label for="reply-${esc(ticket)}">ردّك على الإدارة</label><textarea id="reply-${esc(ticket)}" maxlength="2000" rows="3" placeholder="اكتب معلومة إضافية أو ردًا على الإدارة…">${esc(replyDrafts.get(ticket)||'')}</textarea><div class="thread-reply-files">${files.map((f,i)=>`<span>${esc(f.name)} <button type="button" data-reply-remove="${i}" aria-label="حذف ${esc(f.name)}">×</button></span>`).join('')}</div><div class="thread-reply-actions"><label class="btn secondary thread-attach">إرفاق ملف<input type="file" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx"></label><button class="btn" type="submit">إرسال الرد</button></div><p class="message" role="status"></p></form>`;
+ return `<form class="thread-reply" data-reply-ticket="${esc(ticket)}" novalidate><div class="thread-quick">${['شكرًا لكم','هل من جديد؟','ما زالت المشكلة قائمة'].map(t=>`<button type="button" data-quick-reply>${t}</button>`).join('')}</div><div class="thread-reply-files">${files.map((f,i)=>`<span>${esc(f.name)} <button type="button" data-reply-remove="${i}" aria-label="حذف ${esc(f.name)}">×</button></span>`).join('')}</div><p class="message" role="status"></p><div class="thread-write"><label class="thread-attach" title="إرفاق ملف">${noteIcon('clip')}<span class="visually-hidden">إرفاق ملف</span><input type="file" class="visually-hidden" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx"></label><label class="visually-hidden" for="reply-${esc(ticket)}">ردّك على الإدارة</label><textarea id="reply-${esc(ticket)}" maxlength="2000" rows="1" placeholder="اكتب ردّك…">${esc(replyDrafts.get(ticket)||'')}</textarea><button class="btn thread-send" type="submit" aria-label="إرسال الرد">${noteIcon('send')}</button></div></form>`;
 }
 window.requestDetailExtras=x=>threadMarkup(x)+replyBoxMarkup(x);
 
@@ -72,6 +78,7 @@ list.addEventListener('change',async e=>{
  f.querySelector('.thread-reply-files').innerHTML=files.map((x,i)=>`<span>${esc(x.name)} <button type="button" data-reply-remove="${i}" aria-label="حذف ${esc(x.name)}">×</button></span>`).join('');
 });
 list.addEventListener('click',e=>{
+ const q=e.target.closest('[data-quick-reply]');if(q){const t=q.closest('form').querySelector('textarea');t.value=(t.value.trim()?t.value.trimEnd()+' ':'')+q.textContent;t.dispatchEvent(new Event('input',{bubbles:true}));t.focus();return}
  const b=e.target.closest('[data-reply-remove]');if(!b)return;
  const f=b.closest('.thread-reply');const files=replyFiles.get(f.dataset.replyTicket)||[];files.splice(Number(b.dataset.replyRemove),1);
  b.parentElement.remove();

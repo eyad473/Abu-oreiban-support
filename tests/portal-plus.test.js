@@ -106,6 +106,7 @@ test('a request shows the whole conversation, and the family can reply with a fi
   assert.equal(reply.body.attachments[0].name, 'وثيقة.pdf');
   assert.equal(reply.body.attachments[0].type, 'application/pdf');
   // A closed request has no reply box.
+  await page.click('.note-head [data-open-ticket]');
   await page.click('[data-open-ticket="222222"]');
   const closed = page.locator('.request-card', { has: page.locator('[data-open-ticket="222222"]') });
   assert.equal(await closed.locator('.thread-reply').count(), 0);
